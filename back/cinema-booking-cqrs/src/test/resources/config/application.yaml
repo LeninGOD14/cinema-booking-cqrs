@@ -1,0 +1,6 @@
+spring:
+  datasource:
+    hikari:
+      schema: cinema_test
+  flyway:
+    default-schema: cinema_test

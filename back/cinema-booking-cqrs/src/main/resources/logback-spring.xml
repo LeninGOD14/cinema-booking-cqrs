@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<configuration>
+    <property name="SHORT_THREAD" value="[%-14.14(%replace(%thread){'^http-nio-(auto-)?[0-9]+-',''})]"/>
+
+    <appender name="TAGGED_CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder>
+            <charset>UTF-8</charset>
+            <pattern>%d{HH:mm:ss.SSS} ${SHORT_THREAD} [%-5logger{0}] %replace(%level ){'^INFO ',''}%msg%n</pattern>
+        </encoder>
+    </appender>
+
+    <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder>
+            <charset>UTF-8</charset>
+            <pattern>%d{HH:mm:ss.SSS} ${SHORT_THREAD} %level %logger{0} %msg%n</pattern>
+        </encoder>
+    </appender>
+
+    <logger name="cinema" level="INFO" additivity="false">
+        <appender-ref ref="TAGGED_CONSOLE"/>
+    </logger>
+
+    <logger name="dev.jpap.cinema_booking_cqrs" level="INFO"/>
+
+    <root level="WARN">
+        <appender-ref ref="CONSOLE"/>
+    </root>
+</configuration>
