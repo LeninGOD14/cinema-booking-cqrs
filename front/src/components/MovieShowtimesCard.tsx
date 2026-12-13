@@ -1,0 +1,76 @@
+import Box from '@mui/material/Box'
+import Button from '@mui/material/Button'
+import Card from '@mui/material/Card'
+import Chip from '@mui/material/Chip'
+import Stack from '@mui/material/Stack'
+import Typography from '@mui/material/Typography'
+import { Link } from 'react-router'
+import type { MovieShowtimesView, ScreeningFormat, ScreeningShowtimeView } from '../api/views.ts'
+import { formatTime, formatUsd, isInThePast, screeningFormatLabels } from '../formatting/formatters.ts'
+import MoviePoster from './MoviePoster.tsx'
+
+const orderedFormats = Object.keys(screeningFormatLabels) as ScreeningFormat[]
+
+function describeAvailability(screening: ScreeningShowtimeView, hasStarted: boolean): string {
+  if (hasStarted) {
+    return 'Ya empezó'
+  }
+  return screening.availableSeats === 0 ? 'Agotada' : `${screening.availableSeats} libres`
+}
+
+function ScreeningButton({ screening }: { screening: ScreeningShowtimeView }) {
+  const hasStarted = isInThePast(screening.startsAt)
+
+  return (
+    <Button
+      component={Link}
+      to={`/screenings/${screening.screeningId}`}
+      variant="outlined"
+      disabled={hasStarted || screening.availableSeats === 0}
+      sx={{ flexDirection: 'column', minWidth: 112 }}
+    >
+      <Typography component="span" sx={{ fontWeight: 700 }}>
+        {formatTime(screening.startsAt)}
+      </Typography>
+      <Typography component="span" variant="caption" sx={{ textTransform: 'none' }}>
+        {describeAvailability(screening, hasStarted)}
+      </Typography>
+    </Button>
+  )
+}
+
+export default function MovieShowtimesCard({ movie }: { movie: MovieShowtimesView }) {
+  return (
+    <Card sx={{ display: 'flex', gap: 2, padding: 2 }}>
+      <MoviePoster movieId={movie.movieId} title={movie.title} />
+      <Stack spacing={1.5} sx={{ minWidth: 0 }}>
+        <Box>
+          <Typography variant="h6" component="h2">
+            {movie.title}
+          </Typography>
+          <Typography variant="body2" color="textSecondary">
+            {movie.durationInMinutes} min · {movie.genres.join(', ')}
+          </Typography>
+          <Chip size="small" label={movie.ageRating} sx={{ marginTop: 0.5 }} />
+        </Box>
+        {orderedFormats.map((screeningFormat) => {
+          const screenings = movie.screenings.filter((screening) => screening.screeningFormat === screeningFormat)
+          return (
+            screenings.length > 0 && (
+              <Box key={screeningFormat}>
+                <Typography variant="subtitle2" color="secondary" sx={{ marginBottom: 0.5 }}>
+                  {screeningFormatLabels[screeningFormat]} · {formatUsd(screenings[0].seatPrice)}
+                </Typography>
+                <Stack direction="row" useFlexGap spacing={1} sx={{ flexWrap: 'wrap' }}>
+                  {screenings.map((screening) => (
+                    <ScreeningButton key={screening.screeningId} screening={screening} />
+                  ))}
+                </Stack>
+              </Box>
+            )
+          )
+        })}
+      </Stack>
+    </Card>
+  )
+}

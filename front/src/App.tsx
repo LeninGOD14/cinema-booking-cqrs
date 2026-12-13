@@ -1,22 +1,23 @@
 import Container from '@mui/material/Container'
-import Typography from '@mui/material/Typography'
-import { Route, Routes } from 'react-router'
-
-function HomePage() {
-  return (
-    <Container sx={{ paddingY: 4 }}>
-      <Typography variant="h3" component="h1">
-        CineCentral
-      </Typography>
-      <Typography color="text.secondary">Venta de entradas de cine</Typography>
-    </Container>
-  )
-}
+import { Navigate, Route, Routes } from 'react-router'
+import NavigationBar from './components/NavigationBar.tsx'
+import ActiveCustomerProvider from './customers/ActiveCustomerProvider.tsx'
+import CustomerTicketsPage from './pages/CustomerTicketsPage.tsx'
+import SeatSelectionPage from './pages/SeatSelectionPage.tsx'
+import ShowtimesPage from './pages/ShowtimesPage.tsx'
 
 export default function App() {
   return (
-    <Routes>
-      <Route path="/" element={<HomePage />} />
-    </Routes>
+    <ActiveCustomerProvider>
+      <NavigationBar />
+      <Container sx={{ paddingY: 4 }}>
+        <Routes>
+          <Route path="/" element={<ShowtimesPage />} />
+          <Route path="/screenings/:screeningId" element={<SeatSelectionPage />} />
+          <Route path="/customer-tickets" element={<CustomerTicketsPage />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </Container>
+    </ActiveCustomerProvider>
   )
 }
