@@ -1,0 +1,39 @@
+spring:
+  application:
+    name: cinema-booking-cqrs
+  datasource:
+    url: jdbc:postgresql://localhost:5432/cinema
+    username: cinema
+    password: cinema
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate.default_schema: cinema
+  flyway:
+    default-schema: cinema
+    create-schemas: true
+  data:
+    redis:
+      host: localhost
+      port: 6379
+  kafka:
+    bootstrap-servers: localhost:9092
+    producer:
+      properties:
+        max.block.ms: 2000
+
+server:
+  port: 8080
+
+cinema:
+  synchronization:
+    mode: IMMEDIATE
+    eventual:
+      topic: cinema.ticketing.domain-events
+      consumer-group: cinema-read-model-projection
+      artificial-delay: 0ms
+    box-office-report:
+      cron: "*/30 * * * * *"
+    rebuild-on-startup-when-empty: true
