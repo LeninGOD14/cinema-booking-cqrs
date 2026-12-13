@@ -1,0 +1,30 @@
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# Sistema operativo
+.DS_Store
+Thumbs.db
+
+# Backend (Gradle)
+.gradle/
+build/
+!**/src/main/**/build/
+!**/src/test/**/build/
+*.class
+hs_err_pid*
+
+# Frontend (Node / Vite)
+node_modules/
+dist/
+*.local
+*.tsbuildinfo
+
+# Variables de entorno
+.env
+.env.*
+!.env.example
+
+# Logs
+*.log
