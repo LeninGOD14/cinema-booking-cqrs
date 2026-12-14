@@ -8,6 +8,7 @@ import Typography from '@mui/material/Typography'
 import { Link } from 'react-router'
 import { useActiveCustomer } from '../customers/activeCustomerContext.ts'
 import { customers } from '../customers/customers.ts'
+import SynchronizationModeChip from './SynchronizationModeChip.tsx'
 
 export default function NavigationBar() {
   const { customerId, selectCustomer } = useActiveCustomer()
@@ -25,6 +26,10 @@ export default function NavigationBar() {
         <Button component={Link} to="/customer-tickets" color="inherit">
           Mis entradas
         </Button>
+        <Button component={Link} to="/synchronization-lab" color="inherit">
+          Laboratorio
+        </Button>
+        <SynchronizationModeChip />
         <Select
           size="small"
           value={customerId}

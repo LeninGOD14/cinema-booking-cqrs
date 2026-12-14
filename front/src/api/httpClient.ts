@@ -2,6 +2,7 @@ const unexpectedErrorMessage = 'No se pudo completar la operación. Inténtalo d
 
 const messagesByRule: Record<string, string> = {
   SeatAlreadyTaken: 'Alguna de las butacas elegidas acaba de venderse. Elige otras.',
+  InvalidSeatCode: 'Escribe las butacas con letra y número, por ejemplo F7.',
   SeatNotInAuditorium: 'Alguna de las butacas elegidas no existe en esta sala.',
   InvalidSeatQuantity: 'Puedes comprar entre 1 y 10 butacas.',
   ScreeningAlreadyStarted: 'La función ya empezó, no se pueden comprar entradas.',

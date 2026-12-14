@@ -10,6 +10,13 @@ const timeFormatter = new Intl.DateTimeFormat(locale, {
   hourCycle: 'h23',
   timeZone: cinemaTimeZone,
 })
+const timeWithSecondsFormatter = new Intl.DateTimeFormat(locale, {
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
+  hourCycle: 'h23',
+  timeZone: cinemaTimeZone,
+})
 const dayFormatter = new Intl.DateTimeFormat(locale, {
   weekday: 'short',
   day: 'numeric',
@@ -33,6 +40,10 @@ export const screeningFormatLabels: Record<ScreeningFormat, string> = {
 
 export function formatTime(instant: string): string {
   return timeFormatter.format(new Date(instant))
+}
+
+export function formatTimeWithSeconds(instant: string): string {
+  return timeWithSecondsFormatter.format(new Date(instant))
 }
 
 export function formatDayAndTime(instant: string): string {
