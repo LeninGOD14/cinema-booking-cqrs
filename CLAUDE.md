@@ -183,7 +183,7 @@ cinema:
     rebuild-on-startup-when-empty: true
 ```
 
-Cada propiedad se puede sobrescribir con variables de entorno (`CINEMA_SYNCHRONIZATION_MODE=EVENTUAL`) para cambiar de modo desde el compose sin recompilar.
+Cada propiedad se puede sobrescribir con variables de entorno (`CINEMA_SYNCHRONIZATION_MODE=EVENTUAL`) para cambiar de modo desde el compose sin recompilar. En las variables de entorno se quitan los guiones: `artificial-delay` es `CINEMA_SYNCHRONIZATION_EVENTUAL_ARTIFICIALDELAY`.
 
 ### Modo `IMMEDIATE`
 - Bean activo: `SynchronousDomainEventPublisher` (`@ConditionalOnProperty`).
@@ -222,6 +222,8 @@ Todas las claves llevan el prefijo `cinema:`. Valores complejos serializados en 
 | Mapa de butacas | `cinema:seat-map:{screeningId}:layout` + `cinema:seat-map:{screeningId}:taken-seats` | String (JSON) + Set | `ScreeningScheduled`, `TicketsPurchased`, `TicketPurchaseCancelled` |
 | Entradas del cliente | `cinema:customer-tickets:{customerId}` | Hash `ticketPurchaseId` → JSON | `TicketsPurchased`, `TicketPurchaseCancelled` |
 | Películas más vendidas del día | `cinema:top-movies:{date}` | Sorted set (score = entradas vendidas) | `TicketsPurchased`, `TicketPurchaseCancelled` |
+| Compras ya contadas en el top | `cinema:top-movies:{date}:counted-purchases` | Hash `ticketPurchaseId` → entradas; evita contar dos veces un evento repetido | `TicketsPurchased`, `TicketPurchaseCancelled` |
+| Títulos de películas | `cinema:movie-titles` | Hash `movieId` → título | rebuild, `TicketsPurchased` |
 | Reporte de taquilla | `cinema:box-office-report:{date}` | Hash `cinemaComplexId` → JSON | job programado |
 | Estado de sincronización | `cinema:synchronization:recent-lags` | List acotada a 50 entradas | cada proyección |
 
