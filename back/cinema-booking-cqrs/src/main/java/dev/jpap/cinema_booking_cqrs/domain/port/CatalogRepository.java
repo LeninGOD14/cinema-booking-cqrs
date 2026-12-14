@@ -6,6 +6,7 @@ import dev.jpap.cinema_booking_cqrs.domain.catalog.Movie;
 import dev.jpap.cinema_booking_cqrs.domain.catalog.MovieId;
 import dev.jpap.cinema_booking_cqrs.domain.purchase.CustomerId;
 
+import java.util.List;
 import java.util.Optional;
 
 public interface CatalogRepository {
@@ -15,5 +16,7 @@ public interface CatalogRepository {
 	Optional<Movie> findMovie(MovieId movieId);
 
 	boolean existsCustomer(CustomerId customerId);
+
+	List<CustomerId> findCustomerIds();
 
 }

@@ -10,7 +10,6 @@ import dev.jpap.cinema_booking_cqrs.domain.event.TicketPurchaseCancelled;
 import dev.jpap.cinema_booking_cqrs.domain.event.TicketsPurchased;
 import dev.jpap.cinema_booking_cqrs.domain.screening.ScreeningId;
 import dev.jpap.cinema_booking_cqrs.domain.shared.DomainEvent;
-import dev.jpap.cinema_booking_cqrs.infrastructure.configuration.CinemaProperties;
 import org.springframework.core.annotation.Order;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.RedisScript;
@@ -46,11 +45,11 @@ class ShowtimesProjector implements ReadModelProjector {
 			StringRedisTemplate stringRedisTemplate,
 			JsonMapper jsonMapper,
 			ReadModelSource readModelSource,
-			CinemaProperties cinemaProperties) {
+			ZoneId timeZone) {
 		this.stringRedisTemplate = stringRedisTemplate;
 		this.jsonMapper = jsonMapper;
 		this.readModelSource = readModelSource;
-		this.timeZone = cinemaProperties.timeZone();
+		this.timeZone = timeZone;
 	}
 
 	@Override

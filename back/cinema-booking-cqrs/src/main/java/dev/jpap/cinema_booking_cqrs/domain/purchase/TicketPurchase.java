@@ -104,6 +104,7 @@ public class TicketPurchase extends AggregateRoot {
 				screening.movieId(),
 				screening.cinemaComplexId(),
 				screening.startsAt(),
+				purchasedAt,
 				List.copyOf(seats)));
 	}
 

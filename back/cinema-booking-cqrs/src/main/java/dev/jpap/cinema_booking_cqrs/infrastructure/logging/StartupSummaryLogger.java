@@ -1,7 +1,6 @@
 package dev.jpap.cinema_booking_cqrs.infrastructure.logging;
 
-import dev.jpap.cinema_booking_cqrs.application.projection.SynchronizationMode;
-import dev.jpap.cinema_booking_cqrs.infrastructure.configuration.CinemaProperties;
+import dev.jpap.cinema_booking_cqrs.infrastructure.configuration.SynchronizationProperties;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
@@ -13,16 +12,18 @@ class StartupSummaryLogger {
 
 	private static final Logger LOGGER = LoggerFactory.getLogger(StartupSummaryLogger.class);
 
-	private final CinemaProperties cinemaProperties;
+	private final SynchronizationProperties synchronizationProperties;
 
-	StartupSummaryLogger(CinemaProperties cinemaProperties) {
-		this.cinemaProperties = cinemaProperties;
+	StartupSummaryLogger(SynchronizationProperties synchronizationProperties) {
+		this.synchronizationProperties = synchronizationProperties;
 	}
 
 	@EventListener(ApplicationReadyEvent.class)
 	void logStartupSummary() {
-		LOGGER.info("CineCentral ready writeModel=postgres readModel=redis synchronization={} timeZone={}",
-				SynchronizationMode.IMMEDIATE, cinemaProperties.timeZone());
+		LOGGER.info("CineCentral ready synchronization={} artificialDelay={}ms boxOfficeReportCron=\"{}\"",
+				synchronizationProperties.mode(),
+				synchronizationProperties.eventual().artificialDelay().toMillis(),
+				synchronizationProperties.boxOfficeReport().cron());
 	}
 
 }

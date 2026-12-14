@@ -12,6 +12,8 @@ import org.springframework.stereotype.Repository;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -59,10 +61,14 @@ class ReadModelSourcePersistenceAdapter implements ReadModelSource {
 
 	private static final String ONE_SCREENING = ALL_SCREENINGS + "where screening.id = :screeningId";
 
+	private static final String SCREENINGS_STARTING_BETWEEN = ALL_SCREENINGS
+			+ "where screening.starts_at >= :periodStart and screening.starts_at < :periodEnd";
+
 	private static final String LATEST_SCREENING_ID = "select id from screening order by id desc limit 1";
 
 	private static final String ALL_CUSTOMER_TICKETS = """
 			select ticket_purchase.customer_id,
+			       screening.movie_id,
 				   ticket_purchase.id as ticket_purchase_id,
 				   ticket_purchase.status,
 				   movie.title as movie_title,
@@ -105,6 +111,15 @@ class ReadModelSourcePersistenceAdapter implements ReadModelSource {
 				.param("screeningId", screeningId)
 				.query(ReadModelSourcePersistenceAdapter::readScreening)
 				.optional();
+	}
+
+	@Override
+	public List<ScreeningSnapshot> findScreeningsStartingBetween(Instant periodStart, Instant periodEnd) {
+		return jdbcClient.sql(SCREENINGS_STARTING_BETWEEN)
+				.param("periodStart", periodStart.atOffset(ZoneOffset.UTC))
+				.param("periodEnd", periodEnd.atOffset(ZoneOffset.UTC))
+				.query(ReadModelSourcePersistenceAdapter::readScreening)
+				.list();
 	}
 
 	@Override
@@ -151,6 +166,7 @@ class ReadModelSourcePersistenceAdapter implements ReadModelSource {
 			throws SQLException {
 		return new CustomerTicketSnapshot(
 				resultSet.getLong("customer_id"),
+				resultSet.getLong("movie_id"),
 				new CustomerTicketView(
 						resultSet.getObject("ticket_purchase_id", UUID.class),
 						resultSet.getString("status"),

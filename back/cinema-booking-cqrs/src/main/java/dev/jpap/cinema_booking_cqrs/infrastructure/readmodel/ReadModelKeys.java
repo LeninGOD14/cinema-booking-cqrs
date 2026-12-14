@@ -6,6 +6,8 @@ final class ReadModelKeys {
 
 	static final String EVERY_KEY_PATTERN = "cinema:*";
 	static final String CINEMA_COMPLEXES = "cinema:cinema-complexes";
+	static final String MOVIE_TITLES = "cinema:movie-titles";
+	static final String RECENT_LAGS = "cinema:synchronization:recent-lags";
 
 	private ReadModelKeys() {
 	}
@@ -24,6 +26,18 @@ final class ReadModelKeys {
 
 	static String customerTickets(long customerId) {
 		return "cinema:customer-tickets:%d".formatted(customerId);
+	}
+
+	static String topMovies(LocalDate date) {
+		return "cinema:top-movies:%s".formatted(date);
+	}
+
+	static String topMoviesCountedPurchases(LocalDate date) {
+		return "cinema:top-movies:%s:counted-purchases".formatted(date);
+	}
+
+	static String boxOfficeReport(LocalDate date) {
+		return "cinema:box-office-report:%s".formatted(date);
 	}
 
 }

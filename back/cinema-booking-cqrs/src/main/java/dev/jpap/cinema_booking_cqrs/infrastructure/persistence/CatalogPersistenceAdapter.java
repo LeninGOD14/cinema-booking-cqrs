@@ -8,6 +8,7 @@ import dev.jpap.cinema_booking_cqrs.domain.port.CatalogRepository;
 import dev.jpap.cinema_booking_cqrs.domain.purchase.CustomerId;
 import org.springframework.stereotype.Repository;
 
+import java.util.List;
 import java.util.Optional;
 
 @Repository
@@ -39,6 +40,13 @@ class CatalogPersistenceAdapter implements CatalogRepository {
 	@Override
 	public boolean existsCustomer(CustomerId customerId) {
 		return customerJpaRepository.existsById(customerId.value());
+	}
+
+	@Override
+	public List<CustomerId> findCustomerIds() {
+		return customerJpaRepository.findAll().stream()
+				.map(customer -> new CustomerId(customer.id()))
+				.toList();
 	}
 
 }

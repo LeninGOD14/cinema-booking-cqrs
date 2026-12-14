@@ -4,8 +4,9 @@ import dev.jpap.cinema_booking_cqrs.application.projection.CustomerTicketSnapsho
 import dev.jpap.cinema_booking_cqrs.application.projection.ReadModelSnapshot;
 import dev.jpap.cinema_booking_cqrs.application.projection.ReadModelStore;
 import dev.jpap.cinema_booking_cqrs.application.projection.ScreeningSnapshot;
+import dev.jpap.cinema_booking_cqrs.application.query.CinemaComplexBoxOfficeView;
 import dev.jpap.cinema_booking_cqrs.application.query.ShowtimesView;
-import dev.jpap.cinema_booking_cqrs.infrastructure.configuration.CinemaProperties;
+import dev.jpap.cinema_booking_cqrs.domain.purchase.TicketPurchaseStatus;
 import org.springframework.data.redis.core.Cursor;
 import org.springframework.data.redis.core.ScanOptions;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -31,10 +32,10 @@ class ReadModelStoreRedisAdapter implements ReadModelStore {
 	private final ZoneId timeZone;
 
 	ReadModelStoreRedisAdapter(
-			StringRedisTemplate stringRedisTemplate, JsonMapper jsonMapper, CinemaProperties cinemaProperties) {
+			StringRedisTemplate stringRedisTemplate, JsonMapper jsonMapper, ZoneId timeZone) {
 		this.stringRedisTemplate = stringRedisTemplate;
 		this.jsonMapper = jsonMapper;
-		this.timeZone = cinemaProperties.timeZone();
+		this.timeZone = timeZone;
 	}
 
 	@Override
@@ -53,11 +54,27 @@ class ReadModelStoreRedisAdapter implements ReadModelStore {
 		snapshot.customerTickets().stream()
 				.collect(Collectors.groupingBy(CustomerTicketSnapshot::customerId))
 				.forEach(this::storeCustomerTickets);
+		storeMovieTitles(snapshot.screenings());
+		storeTopMovies(snapshot.customerTickets());
+	}
+
+	@Override
+	public void storeBoxOfficeReport(LocalDate date, List<CinemaComplexBoxOfficeView> boxOfficeReport) {
+		boxOfficeReport.forEach(cinemaComplex -> stringRedisTemplate.opsForHash().put(
+				ReadModelKeys.boxOfficeReport(date),
+				Long.toString(cinemaComplex.cinemaComplexId()),
+				jsonMapper.writeValueAsString(cinemaComplex)));
 	}
 
 	@Override
 	public int countKeys() {
 		return findKeys().size();
+	}
+
+	@Override
+	public boolean containsCatalog() {
+		return stringRedisTemplate.hasKey(ReadModelKeys.CINEMA_COMPLEXES)
+				&& stringRedisTemplate.hasKey(ReadModelKeys.MOVIE_TITLES);
 	}
 
 	@Override
@@ -91,6 +108,37 @@ class ReadModelStoreRedisAdapter implements ReadModelStore {
 				.collect(Collectors.toMap(
 						ticket -> ticket.ticketPurchaseId().toString(), jsonMapper::writeValueAsString));
 		stringRedisTemplate.opsForHash().putAll(ReadModelKeys.customerTickets(customerId), ticketJsonById);
+	}
+
+	private void storeMovieTitles(List<ScreeningSnapshot> screenings) {
+		Map<String, String> titlesByMovieId = new HashMap<>();
+		screenings.forEach(screening ->
+				titlesByMovieId.put(Long.toString(screening.movieId()), screening.movieTitle()));
+		stringRedisTemplate.opsForHash().putAll(ReadModelKeys.MOVIE_TITLES, titlesByMovieId);
+	}
+
+	private void storeTopMovies(List<CustomerTicketSnapshot> customerTickets) {
+		customerTickets.stream()
+				.filter(customerTicket ->
+						customerTicket.ticket().status().equals(TicketPurchaseStatus.CONFIRMED.name()))
+				.collect(Collectors.groupingBy(customerTicket ->
+						LocalDate.ofInstant(customerTicket.ticket().purchasedAt(), timeZone)))
+				.forEach(this::storeTopMoviesOfDate);
+	}
+
+	private void storeTopMoviesOfDate(LocalDate date, List<CustomerTicketSnapshot> customerTickets) {
+		Map<String, String> ticketCountsByPurchase = new HashMap<>();
+		Map<String, Integer> ticketCountsByMovie = new HashMap<>();
+		for (CustomerTicketSnapshot customerTicket : customerTickets) {
+			int ticketCount = customerTicket.ticket().seatCodes().size();
+			ticketCountsByPurchase.put(
+					customerTicket.ticket().ticketPurchaseId().toString(), Integer.toString(ticketCount));
+			ticketCountsByMovie.merge(Long.toString(customerTicket.movieId()), ticketCount, Integer::sum);
+		}
+		stringRedisTemplate.opsForHash().putAll(
+				ReadModelKeys.topMoviesCountedPurchases(date), ticketCountsByPurchase);
+		ticketCountsByMovie.forEach((movieId, ticketCount) ->
+				stringRedisTemplate.opsForZSet().add(ReadModelKeys.topMovies(date), movieId, ticketCount));
 	}
 
 	private Set<String> findKeys() {

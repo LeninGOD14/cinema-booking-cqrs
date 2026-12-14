@@ -15,4 +15,8 @@ class CustomerJpaEntity {
 	protected CustomerJpaEntity() {
 	}
 
+	Long id() {
+		return id;
+	}
+
 }

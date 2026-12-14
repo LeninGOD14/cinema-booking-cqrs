@@ -1,5 +1,6 @@
 package dev.jpap.cinema_booking_cqrs.application.command;
 
+import dev.jpap.cinema_booking_cqrs.application.correlation.CorrelationContext;
 import dev.jpap.cinema_booking_cqrs.domain.exception.ScreeningNotFoundException;
 import dev.jpap.cinema_booking_cqrs.domain.exception.TicketPurchaseNotFoundException;
 import dev.jpap.cinema_booking_cqrs.domain.port.DomainEventPublisher;
@@ -36,6 +37,7 @@ public class CancelTicketPurchaseCommandHandler {
 
 	public void cancelTicketPurchase(CancelTicketPurchaseCommand command) {
 		TicketPurchaseId ticketPurchaseId = command.ticketPurchaseId();
+		CorrelationContext.replaceWith(ticketPurchaseId.value().toString());
 		CommandLogDescription logDescription = CommandLogDescription.withoutGeneratedIdentifier(
 				"CancelTicketPurchase", "ticketPurchase=" + ticketPurchaseId.abbreviated());
 		commandExecution.execute(logDescription, () -> cancelAndStore(ticketPurchaseId));

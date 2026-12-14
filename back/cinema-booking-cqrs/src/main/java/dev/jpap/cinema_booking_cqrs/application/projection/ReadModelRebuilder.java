@@ -14,19 +14,23 @@ public class ReadModelRebuilder {
 	private final ReadModelSource readModelSource;
 	private final ReadModelStore readModelStore;
 	private final ReadModelUpdateLock readModelUpdateLock;
+	private final BoxOfficeReportUpdater boxOfficeReportUpdater;
 
 	public ReadModelRebuilder(
 			ReadModelSource readModelSource,
 			ReadModelStore readModelStore,
-			ReadModelUpdateLock readModelUpdateLock) {
+			ReadModelUpdateLock readModelUpdateLock,
+			BoxOfficeReportUpdater boxOfficeReportUpdater) {
 		this.readModelSource = readModelSource;
 		this.readModelStore = readModelStore;
 		this.readModelUpdateLock = readModelUpdateLock;
+		this.boxOfficeReportUpdater = boxOfficeReportUpdater;
 	}
 
 	public ReadModelRebuildSummary rebuild() {
 		long startedAtNanoseconds = System.nanoTime();
 		readModelUpdateLock.runRebuild(() -> readModelStore.replaceWith(readModelSource.readSnapshot()));
+		boxOfficeReportUpdater.updateTodayReport();
 		ReadModelRebuildSummary summary = new ReadModelRebuildSummary(
 				readModelStore.countKeys(),
 				TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedAtNanoseconds));
@@ -35,7 +39,7 @@ public class ReadModelRebuilder {
 	}
 
 	public boolean isReadModelOutdated() {
-		return readModelStore.countKeys() == 0
+		return !readModelStore.containsCatalog()
 				|| readModelSource.findLatestScreeningId()
 						.filter(screeningId -> !readModelStore.containsScreening(screeningId))
 						.isPresent();

@@ -21,6 +21,7 @@ public record TicketPurchaseCancelled(
 		MovieId movieId,
 		CinemaComplexId cinemaComplexId,
 		Instant startsAt,
+		Instant purchasedAt,
 		List<SeatCode> releasedSeats) implements DomainEvent {
 
 	@Override

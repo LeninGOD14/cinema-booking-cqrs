@@ -14,6 +14,7 @@ import dev.jpap.cinema_booking_cqrs.application.query.CustomerTicketsQueryPort;
 import dev.jpap.cinema_booking_cqrs.application.query.SeatMapQueryPort;
 import dev.jpap.cinema_booking_cqrs.application.query.ShowtimesQueryPort;
 import dev.jpap.cinema_booking_cqrs.application.query.ShowtimesView;
+import dev.jpap.cinema_booking_cqrs.application.query.TopMoviesQueryPort;
 import dev.jpap.cinema_booking_cqrs.domain.catalog.AuditoriumId;
 import dev.jpap.cinema_booking_cqrs.domain.catalog.CinemaComplexId;
 import dev.jpap.cinema_booking_cqrs.domain.catalog.MovieId;
@@ -78,6 +79,8 @@ class ReadModelSynchronizationIntegrationTest {
 	private SeatMapQueryPort seatMapQueryPort;
 	@Autowired
 	private CustomerTicketsQueryPort customerTicketsQueryPort;
+	@Autowired
+	private TopMoviesQueryPort topMoviesQueryPort;
 
 	private Instant startsAt;
 	private ScreeningId screeningId;
@@ -104,7 +107,8 @@ class ReadModelSynchronizationIntegrationTest {
 		cancelTicketPurchaseCommandHandler.cancelTicketPurchase(new CancelTicketPurchaseCommand(ticketPurchaseId));
 		TicketPurchaseCancelled cancelled = new TicketPurchaseCancelled(
 				UUID.randomUUID(), Instant.now(), ticketPurchaseId, screeningId, CUSTOMER_ID,
-				new MovieId(2), new CinemaComplexId(CINEMA_COMPLEX_ID), startsAt, purchased.seats());
+				new MovieId(2), new CinemaComplexId(CINEMA_COMPLEX_ID), startsAt,
+				purchased.occurredAt(), purchased.seats());
 		List<Object> viewsAfterCancellation = readViews();
 		assertThat(viewsAfterCancellation).isNotEqualTo(viewsAfterPurchase);
 		assertThat(findTicket(ticketPurchaseId).status()).isEqualTo("CANCELLED");
@@ -187,7 +191,8 @@ class ReadModelSynchronizationIntegrationTest {
 		return List.of(
 				readShowtimes(),
 				seatMapQueryPort.findSeatMap(screeningId.value()).orElseThrow(),
-				customerTicketsQueryPort.findCustomerTickets(CUSTOMER_ID.value()));
+				customerTicketsQueryPort.findCustomerTickets(CUSTOMER_ID.value()),
+				topMoviesQueryPort.findTopMovies(LocalDate.now(TIME_ZONE)));
 	}
 
 	private ShowtimesView readShowtimes() {

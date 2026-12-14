@@ -1,5 +1,6 @@
 package dev.jpap.cinema_booking_cqrs.application.command;
 
+import dev.jpap.cinema_booking_cqrs.application.correlation.CorrelationContext;
 import dev.jpap.cinema_booking_cqrs.domain.exception.CustomerNotFoundException;
 import dev.jpap.cinema_booking_cqrs.domain.exception.ScreeningNotFoundException;
 import dev.jpap.cinema_booking_cqrs.domain.port.CatalogRepository;
@@ -40,6 +41,7 @@ public class PurchaseTicketsCommandHandler {
 
 	public TicketPurchaseId purchaseTickets(PurchaseTicketsCommand command) {
 		TicketPurchaseId ticketPurchaseId = TicketPurchaseId.generate();
+		CorrelationContext.replaceWith(ticketPurchaseId.value().toString());
 		CommandLogDescription logDescription = new CommandLogDescription(
 				"PurchaseTickets",
 				"ticketPurchase=" + ticketPurchaseId.abbreviated(),

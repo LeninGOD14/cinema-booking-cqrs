@@ -1,7 +1,21 @@
 package dev.jpap.cinema_booking_cqrs.infrastructure.configuration;
 
+import dev.jpap.cinema_booking_cqrs.application.projection.SynchronizationMode;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
+import java.time.Duration;
+
 @ConfigurationProperties("cinema.synchronization")
-public record SynchronizationProperties(boolean rebuildOnStartupWhenEmpty) {
+public record SynchronizationProperties(
+		SynchronizationMode mode,
+		Eventual eventual,
+		BoxOfficeReport boxOfficeReport,
+		boolean rebuildOnStartupWhenEmpty) {
+
+	public record Eventual(String topic, String consumerGroup, Duration artificialDelay) {
+	}
+
+	public record BoxOfficeReport(String cron) {
+	}
+
 }

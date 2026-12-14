@@ -19,10 +19,15 @@ class CustomerTicketsProjector implements ReadModelProjector {
 
 	private final StringRedisTemplate stringRedisTemplate;
 	private final JsonMapper jsonMapper;
+	private final SeatMapLayoutReader seatMapLayoutReader;
 
-	CustomerTicketsProjector(StringRedisTemplate stringRedisTemplate, JsonMapper jsonMapper) {
+	CustomerTicketsProjector(
+			StringRedisTemplate stringRedisTemplate,
+			JsonMapper jsonMapper,
+			SeatMapLayoutReader seatMapLayoutReader) {
 		this.stringRedisTemplate = stringRedisTemplate;
 		this.jsonMapper = jsonMapper;
+		this.seatMapLayoutReader = seatMapLayoutReader;
 	}
 
 	@Override
@@ -40,12 +45,7 @@ class CustomerTicketsProjector implements ReadModelProjector {
 	}
 
 	private void addTicket(TicketsPurchased purchased) {
-		long screeningId = purchased.screeningId().value();
-		String layoutJson = stringRedisTemplate.opsForValue().get(ReadModelKeys.seatMapLayout(screeningId));
-		if (layoutJson == null) {
-			throw new IncompleteReadModelException("seat map layout of screening " + screeningId);
-		}
-		SeatMapLayout layout = jsonMapper.readValue(layoutJson, SeatMapLayout.class);
+		SeatMapLayout layout = seatMapLayoutReader.readRequiredLayout(purchased.screeningId());
 		storeTicket(purchased.customerId(), new CustomerTicketView(
 				purchased.ticketPurchaseId().value(),
 				TicketPurchaseStatus.CONFIRMED.name(),

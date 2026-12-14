@@ -25,9 +25,17 @@ spring:
       timeout: 2s
   kafka:
     bootstrap-servers: localhost:9092
+    properties:
+      reconnect.backoff.max.ms: 10000
     producer:
       properties:
         max.block.ms: 2000
+        delivery.timeout.ms: 2000
+        request.timeout.ms: 1500
+        linger.ms: 0
+    consumer:
+      auto-offset-reset: earliest
+      max-poll-records: 10
 
 server:
   port: 8080
