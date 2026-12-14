@@ -207,7 +207,7 @@ Cada propiedad se puede sobrescribir con variables de entorno (`CINEMA_SYNCHRONI
 ### Bajo demanda (siempre disponible)
 - `ReadModelRebuilder` borra todas las claves de la aplicación en Redis y reconstruye todos los modelos de lectura desde Postgres.
 - Se expone en `POST /api/administration/read-models/rebuild`.
-- Al arrancar, si Redis no tiene claves de la aplicación y `rebuild-on-startup-when-empty` es `true`, se ejecuta automáticamente.
+- Al arrancar, si `rebuild-on-startup-when-empty` es `true`, se ejecuta automáticamente cuando Redis no tiene claves de la aplicación o cuando le falta la última función registrada en Postgres (cada día se siembran funciones nuevas sin pasar por eventos).
 
 ---
 
