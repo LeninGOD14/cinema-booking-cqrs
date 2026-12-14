@@ -1,4 +1,4 @@
-package dev.jpap.cinema_booking_cqrs.infrastructure.readmodel;
+package dev.jpap.cinema_booking_cqrs.infrastructure.persistence;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;

@@ -1,5 +1,6 @@
 package dev.jpap.cinema_booking_cqrs.infrastructure.logging;
 
+import dev.jpap.cinema_booking_cqrs.application.projection.SynchronizationMode;
 import dev.jpap.cinema_booking_cqrs.infrastructure.configuration.CinemaProperties;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -20,7 +21,8 @@ class StartupSummaryLogger {
 
 	@EventListener(ApplicationReadyEvent.class)
 	void logStartupSummary() {
-		LOGGER.info("CineCentral ready writeModel=postgres readModel=postgres timeZone={}", cinemaProperties.timeZone());
+		LOGGER.info("CineCentral ready writeModel=postgres readModel=redis synchronization={} timeZone={}",
+				SynchronizationMode.IMMEDIATE, cinemaProperties.timeZone());
 	}
 
 }

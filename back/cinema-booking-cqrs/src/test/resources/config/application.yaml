@@ -4,3 +4,6 @@ spring:
       schema: cinema_test
   flyway:
     default-schema: cinema_test
+  data:
+    redis:
+      database: 1
