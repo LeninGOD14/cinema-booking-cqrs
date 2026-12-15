@@ -99,7 +99,9 @@ Set these environment variables before starting the backend or Docker Compose:
 | `CINEMA_SYNCHRONIZATION_MODE` | `IMMEDIATE`, `EVENTUAL` | `IMMEDIATE` |
 | `CINEMA_SYNCHRONIZATION_EVENTUAL_ARTIFICIALDELAY` | A duration such as `3s` | `0ms` |
 
-To see eventual consistency in action, use `EVENTUAL` with a `3s` delay, run concurrent purchases in the laboratory page and compare PostgreSQL with Redis right away. The seats missing in Redis are highlighted until the events are consumed.
+To see eventual consistency in action, use `EVENTUAL` with a `3s` delay, buy some seats and compare PostgreSQL with Redis right away in the laboratory page. The seats missing in Redis are highlighted until the events are consumed.
+
+The database schema was simplified after the stage tags. If you ran an earlier version, recreate the PostgreSQL volume with `docker compose down -v` before starting again.
 
 ## Tests
 
