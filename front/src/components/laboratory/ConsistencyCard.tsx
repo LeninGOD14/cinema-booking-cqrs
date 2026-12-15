@@ -35,12 +35,8 @@ function TakenSeats({ storeName, takenSeats, differingSeats }: TakenSeatsPropert
   )
 }
 
-interface ConsistencyCardProperties {
-  screeningId: string
-  onScreeningIdChange: (screeningId: string) => void
-}
-
-export default function ConsistencyCard({ screeningId, onScreeningIdChange }: ConsistencyCardProperties) {
+export default function ConsistencyCard() {
+  const [screeningId, setScreeningId] = useState('')
   const [consistency, setConsistency] = useState<ScreeningConsistencyView | null>(null)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
 
@@ -67,7 +63,7 @@ export default function ConsistencyCard({ screeningId, onScreeningIdChange }: Co
           size="small"
           required
           value={screeningId}
-          onChange={(event) => onScreeningIdChange(event.target.value)}
+          onChange={(event) => setScreeningId(event.target.value)}
           sx={{ width: 120 }}
         />
         <Button type="submit" variant="contained">

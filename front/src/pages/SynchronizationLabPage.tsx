@@ -7,16 +7,13 @@ import Stack from '@mui/material/Stack'
 import Switch from '@mui/material/Switch'
 import Typography from '@mui/material/Typography'
 import { useCallback, useEffect, useState } from 'react'
-import { fetchBoxOfficeReport, fetchSynchronizationStatus, fetchTopMovies } from '../api/synchronizationApi.ts'
+import { fetchBoxOfficeReport, fetchSynchronizationStatus } from '../api/synchronizationApi.ts'
 import { useRemoteView } from '../api/useRemoteView.ts'
 import LoadingIndicator from '../components/LoadingIndicator.tsx'
 import BoxOfficeReportCard from '../components/laboratory/BoxOfficeReportCard.tsx'
-import ConcurrentPurchasesCard from '../components/laboratory/ConcurrentPurchasesCard.tsx'
 import ConsistencyCard from '../components/laboratory/ConsistencyCard.tsx'
 import LaboratoryCard from '../components/laboratory/LaboratoryCard.tsx'
 import RebuildCard from '../components/laboratory/RebuildCard.tsx'
-import RecentLagsTable from '../components/laboratory/RecentLagsTable.tsx'
-import TopMoviesCard from '../components/laboratory/TopMoviesCard.tsx'
 import { listSelectableDates } from '../formatting/formatters.ts'
 import { synchronizationModeLabels } from '../formatting/synchronizationModeLabels.ts'
 
@@ -24,19 +21,14 @@ const automaticRefreshIntervalInMilliseconds = 2000
 
 async function fetchLaboratoryView() {
   const today = listSelectableDates(1)[0].isoDate
-  const [status, topMovies, boxOfficeReport] = await Promise.all([
-    fetchSynchronizationStatus(),
-    fetchTopMovies(today),
-    fetchBoxOfficeReport(today),
-  ])
-  return { status, topMovies, boxOfficeReport }
+  const [status, boxOfficeReport] = await Promise.all([fetchSynchronizationStatus(), fetchBoxOfficeReport(today)])
+  return { status, boxOfficeReport }
 }
 
 export default function SynchronizationLabPage() {
   const loadLaboratoryView = useCallback(() => fetchLaboratoryView(), [])
   const { view: laboratory, errorMessage, refresh } = useRemoteView(loadLaboratoryView)
   const [isRefreshingAutomatically, setIsRefreshingAutomatically] = useState(false)
-  const [screeningId, setScreeningId] = useState('')
 
   useEffect(() => {
     if (!isRefreshingAutomatically) {
@@ -69,7 +61,7 @@ export default function SynchronizationLabPage() {
       {!laboratory && !errorMessage && <LoadingIndicator />}
       {laboratory && (
         <Grid container spacing={2}>
-          <Grid size={{ xs: 12, md: 7 }}>
+          <Grid size={{ xs: 12, md: 4 }}>
             <LaboratoryCard
               title={`Sincronización ${synchronizationModeLabels[laboratory.status.mode].toLowerCase()}`}
               description={
@@ -78,24 +70,16 @@ export default function SynchronizationLabPage() {
                   : `Redis se actualiza al consumir el evento de Kafka. Retraso artificial: ${laboratory.status.artificialDelayMilliseconds} ms.`
               }
             >
-              <RecentLagsTable recentLags={laboratory.status.recentLags} />
+              <Typography variant="body2">
+                El lag de cada evento aparece en los logs del backend, en las líneas con la etiqueta SYNC.
+              </Typography>
             </LaboratoryCard>
-          </Grid>
-          <Grid size={{ xs: 12, md: 5 }}>
-            <TopMoviesCard topMovies={laboratory.topMovies} />
           </Grid>
           <Grid size={{ xs: 12, md: 4 }}>
             <RebuildCard onReadModelsChanged={refresh} />
           </Grid>
           <Grid size={{ xs: 12, md: 4 }}>
-            <ConcurrentPurchasesCard
-              screeningId={screeningId}
-              onScreeningIdChange={setScreeningId}
-              onReadModelsChanged={refresh}
-            />
-          </Grid>
-          <Grid size={{ xs: 12, md: 4 }}>
-            <ConsistencyCard screeningId={screeningId} onScreeningIdChange={setScreeningId} />
+            <ConsistencyCard />
           </Grid>
           <Grid size={12}>
             <BoxOfficeReportCard report={laboratory.boxOfficeReport} />

@@ -49,7 +49,7 @@ export default function MovieShowtimesCard({ movie }: { movie: MovieShowtimesVie
             {movie.title}
           </Typography>
           <Typography variant="body2" color="textSecondary">
-            {movie.durationInMinutes} min · {movie.genres.join(', ')}
+            {movie.durationInMinutes} min
           </Typography>
           <Chip size="small" label={movie.ageRating} sx={{ marginTop: 0.5 }} />
         </Box>

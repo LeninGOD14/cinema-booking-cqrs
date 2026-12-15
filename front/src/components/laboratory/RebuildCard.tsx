@@ -27,7 +27,7 @@ export default function RebuildCard({ onReadModelsChanged }: { onReadModelsChang
   return (
     <LaboratoryCard
       title="Rebuild bajo demanda"
-      description="Borra todas las claves de Redis, incluidos los últimos lags, y reconstruye las vistas desde Postgres."
+      description="Borra todas las claves de Redis y reconstruye las vistas desde Postgres."
     >
       <Button variant="contained" loading={isRebuilding} onClick={rebuild} sx={{ alignSelf: 'flex-start' }}>
         Reconstruir Redis

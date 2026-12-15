@@ -9,9 +9,9 @@ import Tabs from '@mui/material/Tabs'
 import Typography from '@mui/material/Typography'
 import { useCallback, useState } from 'react'
 import { useSearchParams } from 'react-router'
-import { fetchCities, fetchShowtimes } from '../api/cinemaApi.ts'
+import { fetchCinemaComplexes, fetchShowtimes } from '../api/cinemaApi.ts'
 import { useRemoteView } from '../api/useRemoteView.ts'
-import type { CityView } from '../api/views.ts'
+import type { CinemaComplexView } from '../api/views.ts'
 import LoadingIndicator from '../components/LoadingIndicator.tsx'
 import MovieShowtimesCard from '../components/MovieShowtimesCard.tsx'
 import { listSelectableDates } from '../formatting/formatters.ts'
@@ -40,18 +40,18 @@ function Showtimes({ cinemaComplexId, date }: { cinemaComplexId: number; date: s
   )
 }
 
-function ShowtimesSelection({ cities }: { cities: CityView[] }) {
+function ShowtimesSelection({ cinemaComplexes }: { cinemaComplexes: CinemaComplexView[] }) {
   const [searchParameters, setSearchParameters] = useSearchParams()
   const [selectableDates] = useState(() => listSelectableDates(selectableDayCount))
 
+  const cities = [...new Set(cinemaComplexes.map((cinemaComplex) => cinemaComplex.city))]
   const requestedComplexId = Number(searchParameters.get('cinemaComplexId'))
-  const selectedCity =
-    cities.find((city) =>
-      city.cinemaComplexes.some((cinemaComplex) => cinemaComplex.cinemaComplexId === requestedComplexId),
-    ) ?? cities[0]
   const selectedComplex =
-    selectedCity.cinemaComplexes.find((cinemaComplex) => cinemaComplex.cinemaComplexId === requestedComplexId) ??
-    selectedCity.cinemaComplexes[0]
+    cinemaComplexes.find((cinemaComplex) => cinemaComplex.cinemaComplexId === requestedComplexId) ??
+    cinemaComplexes[0]
+  const complexesOfSelectedCity = cinemaComplexes.filter(
+    (cinemaComplex) => cinemaComplex.city === selectedComplex.city,
+  )
   const selectedDate =
     selectableDates.find((selectableDate) => selectableDate.isoDate === searchParameters.get('date')) ??
     selectableDates[0]
@@ -60,9 +60,10 @@ function ShowtimesSelection({ cities }: { cities: CityView[] }) {
     setSearchParameters({ cinemaComplexId: String(cinemaComplexId), date }, { replace: true })
   }
 
-  function selectCity(cityId: number) {
-    const city = cities.find((candidateCity) => candidateCity.cityId === cityId) ?? selectedCity
-    updateSelection(city.cinemaComplexes[0].cinemaComplexId, selectedDate.isoDate)
+  function selectCity(city: string) {
+    const firstComplexOfCity =
+      cinemaComplexes.find((cinemaComplex) => cinemaComplex.city === city) ?? selectedComplex
+    updateSelection(firstComplexOfCity.cinemaComplexId, selectedDate.isoDate)
   }
 
   return (
@@ -73,12 +74,12 @@ function ShowtimesSelection({ cities }: { cities: CityView[] }) {
           <Select
             labelId="city-label"
             label="Ciudad"
-            value={selectedCity.cityId}
-            onChange={(event) => selectCity(Number(event.target.value))}
+            value={selectedComplex.city}
+            onChange={(event) => selectCity(event.target.value)}
           >
             {cities.map((city) => (
-              <MenuItem key={city.cityId} value={city.cityId}>
-                {city.name}
+              <MenuItem key={city} value={city}>
+                {city}
               </MenuItem>
             ))}
           </Select>
@@ -91,7 +92,7 @@ function ShowtimesSelection({ cities }: { cities: CityView[] }) {
             value={selectedComplex.cinemaComplexId}
             onChange={(event) => updateSelection(Number(event.target.value), selectedDate.isoDate)}
           >
-            {selectedCity.cinemaComplexes.map((cinemaComplex) => (
+            {complexesOfSelectedCity.map((cinemaComplex) => (
               <MenuItem key={cinemaComplex.cinemaComplexId} value={cinemaComplex.cinemaComplexId}>
                 {cinemaComplex.name}
               </MenuItem>
@@ -115,7 +116,7 @@ function ShowtimesSelection({ cities }: { cities: CityView[] }) {
 }
 
 export default function ShowtimesPage() {
-  const { view: cities, errorMessage } = useRemoteView(fetchCities)
+  const { view: cinemaComplexes, errorMessage } = useRemoteView(fetchCinemaComplexes)
 
   return (
     <Stack spacing={3}>
@@ -123,8 +124,8 @@ export default function ShowtimesPage() {
         Cartelera
       </Typography>
       {errorMessage && <Alert severity="error">{errorMessage}</Alert>}
-      {!errorMessage && !cities && <LoadingIndicator />}
-      {cities && cities.length > 0 && <ShowtimesSelection cities={cities} />}
+      {!errorMessage && !cinemaComplexes && <LoadingIndicator />}
+      {cinemaComplexes && cinemaComplexes.length > 0 && <ShowtimesSelection cinemaComplexes={cinemaComplexes} />}
     </Stack>
   )
 }

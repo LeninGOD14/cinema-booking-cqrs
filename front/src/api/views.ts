@@ -3,13 +3,8 @@ export type ScreeningFormat = 'STANDARD' | 'THREE_DIMENSIONAL' | 'IMAX' | 'VIP'
 export interface CinemaComplexView {
   cinemaComplexId: number
   name: string
+  city: string
   address: string
-}
-
-export interface CityView {
-  cityId: number
-  name: string
-  cinemaComplexes: CinemaComplexView[]
 }
 
 export interface ScreeningShowtimeView {
@@ -27,7 +22,6 @@ export interface MovieShowtimesView {
   title: string
   durationInMinutes: number
   ageRating: string
-  genres: string[]
   screenings: ScreeningShowtimeView[]
 }
 

@@ -1,7 +1,7 @@
 import { deleteResource, getJson, postJson } from './httpClient.ts'
-import type { CityView, CustomerTicketView, SeatMapView, ShowtimesView } from './views.ts'
+import type { CinemaComplexView, CustomerTicketView, SeatMapView, ShowtimesView } from './views.ts'
 
-export function fetchCities(): Promise<CityView[]> {
+export function fetchCinemaComplexes(): Promise<CinemaComplexView[]> {
   return getJson('/api/cinema-complexes')
 }
 
