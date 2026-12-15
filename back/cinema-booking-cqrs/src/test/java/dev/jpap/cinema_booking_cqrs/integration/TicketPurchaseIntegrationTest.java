@@ -4,26 +4,25 @@ import dev.jpap.cinema_booking_cqrs.application.command.CancelTicketPurchaseComm
 import dev.jpap.cinema_booking_cqrs.application.command.CancelTicketPurchaseCommandHandler;
 import dev.jpap.cinema_booking_cqrs.application.command.PurchaseTicketsCommand;
 import dev.jpap.cinema_booking_cqrs.application.command.PurchaseTicketsCommandHandler;
-import dev.jpap.cinema_booking_cqrs.application.command.ScheduleScreeningCommand;
-import dev.jpap.cinema_booking_cqrs.application.command.ScheduleScreeningCommandHandler;
+import dev.jpap.cinema_booking_cqrs.application.query.CustomerTicketView;
 import dev.jpap.cinema_booking_cqrs.application.query.CustomerTicketsQueryPort;
 import dev.jpap.cinema_booking_cqrs.application.query.SeatMapQueryPort;
 import dev.jpap.cinema_booking_cqrs.application.query.ShowtimesQueryPort;
-import dev.jpap.cinema_booking_cqrs.domain.catalog.AuditoriumId;
-import dev.jpap.cinema_booking_cqrs.domain.catalog.MovieId;
-import dev.jpap.cinema_booking_cqrs.domain.exception.ConflictingStateException;
 import dev.jpap.cinema_booking_cqrs.domain.exception.SeatAlreadyTakenException;
 import dev.jpap.cinema_booking_cqrs.domain.purchase.CustomerId;
 import dev.jpap.cinema_booking_cqrs.domain.purchase.TicketPurchaseId;
 import dev.jpap.cinema_booking_cqrs.domain.screening.ScreeningId;
 import dev.jpap.cinema_booking_cqrs.domain.screening.SeatCode;
+import dev.jpap.cinema_booking_cqrs.infrastructure.synchronization.ondemand.ReadModelRebuilder;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 
@@ -48,14 +47,16 @@ import static org.assertj.core.api.Assertions.assertThat;
 class TicketPurchaseIntegrationTest {
 
 	private static final long MOVIE_ID = 2;
-	private static final long VIP_AUDITORIUM_ID = 4;
+	private static final long VIP_AUDITORIUM_ID = 3;
 	private static final long CINEMA_COMPLEX_ID = 1;
 	private static final long CUSTOMER_ID = 3;
 
 	@Autowired
 	private MockMvcTester mockMvcTester;
 	@Autowired
-	private ScheduleScreeningCommandHandler scheduleScreeningCommandHandler;
+	private JdbcClient jdbcClient;
+	@Autowired
+	private ReadModelRebuilder readModelRebuilder;
 	@Autowired
 	private PurchaseTicketsCommandHandler purchaseTicketsCommandHandler;
 	@Autowired
@@ -71,10 +72,10 @@ class TicketPurchaseIntegrationTest {
 	private ScreeningId screeningId;
 
 	@BeforeEach
-	void scheduleScreening() {
+	void insertScreening() {
 		startsAt = Instant.now().plus(Duration.ofDays(30)).truncatedTo(ChronoUnit.MILLIS);
-		screeningId = scheduleScreeningCommandHandler.scheduleScreening(new ScheduleScreeningCommand(
-				new MovieId(MOVIE_ID), new AuditoriumId(VIP_AUDITORIUM_ID), startsAt));
+		screeningId = TestScreenings.insertScreening(jdbcClient, MOVIE_ID, VIP_AUDITORIUM_ID, startsAt);
+		readModelRebuilder.rebuild();
 	}
 
 	@Test
@@ -104,6 +105,11 @@ class TicketPurchaseIntegrationTest {
 	}
 
 	@Test
+	void shouldRespondBadRequestForMalformedSeatCode() {
+		assertThat(postPurchase("[\"7F\"]")).hasStatus(HttpStatus.BAD_REQUEST);
+	}
+
+	@Test
 	void shouldReleaseSeatsWhenPurchaseIsCancelled() {
 		TicketPurchaseId ticketPurchaseId = purchaseSeat("C3");
 
@@ -117,16 +123,6 @@ class TicketPurchaseIntegrationTest {
 	@Test
 	void shouldRespondNotFoundForUnknownScreening() {
 		assertThat(mockMvcTester.get().uri("/api/screenings/1/seat-map")).hasStatus(HttpStatus.NOT_FOUND);
-	}
-
-	@Test
-	void shouldRejectSecondScreeningInSameAuditoriumAtSameTime() {
-		assertThat(mockMvcTester.post().uri("/api/screenings")
-				.contentType(MediaType.APPLICATION_JSON)
-				.content("{\"movieId\":%d,\"auditoriumId\":%d,\"startsAt\":\"%s\"}"
-						.formatted(MOVIE_ID, VIP_AUDITORIUM_ID, startsAt)))
-				.hasStatus(HttpStatus.CONFLICT)
-				.bodyJson().extractingPath("$.rule").isEqualTo("AuditoriumAlreadyBooked");
 	}
 
 	@Test
@@ -145,7 +141,7 @@ class TicketPurchaseIntegrationTest {
 	}
 
 	@Test
-	void shouldCancelOnlyOnceWhenCancelledConcurrently() throws Exception {
+	void shouldLeavePurchaseCancelledWhenCancelledConcurrently() throws Exception {
 		TicketPurchaseId ticketPurchaseId = purchaseSeat("D5");
 
 		List<Boolean> cancellations = runConcurrently(6, () -> {
@@ -153,13 +149,17 @@ class TicketPurchaseIntegrationTest {
 				cancelTicketPurchaseCommandHandler.cancelTicketPurchase(
 						new CancelTicketPurchaseCommand(ticketPurchaseId));
 				return true;
-			} catch (ConflictingStateException exception) {
+			} catch (OptimisticLockingFailureException exception) {
 				return false;
 			}
 		});
 
-		assertThat(cancellations).filteredOn(cancelled -> cancelled).hasSize(1);
+		assertThat(cancellations).contains(true);
 		assertThat(takenSeats()).isEmpty();
+		assertThat(customerTicketsQueryPort.findCustomerTickets(CUSTOMER_ID))
+				.filteredOn(ticket -> ticket.ticketPurchaseId().equals(ticketPurchaseId.value()))
+				.extracting(CustomerTicketView::status)
+				.containsExactly("CANCELLED");
 	}
 
 	private List<Boolean> runConcurrently(int attemptCount, Callable<Boolean> attempt) throws Exception {

@@ -22,21 +22,20 @@ public class TransactionalCommandExecution {
 		this.transactionTemplate = transactionTemplate;
 	}
 
-	public void execute(CommandLogDescription logDescription, Runnable commandSteps) {
+	public void execute(String commandName, String commandParameters, Runnable commandSteps) {
 		long startedAtNanoseconds = System.nanoTime();
 		try {
 			transactionTemplate.executeWithoutResult(transactionStatus -> {
-				logCompletionAfterCommit(logDescription, startedAtNanoseconds);
+				logCompletionAfterCommit(commandName, commandParameters, startedAtNanoseconds);
 				commandSteps.run();
 			});
 		} catch (BusinessRuleViolationException exception) {
-			COMMAND_LOGGER.warn("{} rejected rule={} {}",
-					logDescription.commandName(), exception.ruleName(), logDescription.parameters());
+			COMMAND_LOGGER.warn("{} rejected rule={} {}", commandName, exception.ruleName(), commandParameters);
 			throw exception;
 		}
 	}
 
-	private void logCompletionAfterCommit(CommandLogDescription logDescription, long startedAtNanoseconds) {
+	private void logCompletionAfterCommit(String commandName, String commandParameters, long startedAtNanoseconds) {
 		TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
 
 			@Override
@@ -47,7 +46,7 @@ public class TransactionalCommandExecution {
 			@Override
 			public void afterCommit() {
 				long elapsedMilliseconds = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedAtNanoseconds);
-				COMMAND_LOGGER.info("{} postgres={}ms", logDescription.describeCompletion(), elapsedMilliseconds);
+				COMMAND_LOGGER.info("{} {} postgres={}ms", commandName, commandParameters, elapsedMilliseconds);
 			}
 
 		});

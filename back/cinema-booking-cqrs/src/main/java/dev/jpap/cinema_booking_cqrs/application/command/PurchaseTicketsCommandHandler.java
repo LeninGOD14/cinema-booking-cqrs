@@ -1,9 +1,8 @@
 package dev.jpap.cinema_booking_cqrs.application.command;
 
 import dev.jpap.cinema_booking_cqrs.application.correlation.CorrelationContext;
-import dev.jpap.cinema_booking_cqrs.domain.exception.CustomerNotFoundException;
-import dev.jpap.cinema_booking_cqrs.domain.exception.ScreeningNotFoundException;
-import dev.jpap.cinema_booking_cqrs.domain.port.CatalogRepository;
+import dev.jpap.cinema_booking_cqrs.domain.exception.NotFoundException;
+import dev.jpap.cinema_booking_cqrs.domain.port.CustomerRepository;
 import dev.jpap.cinema_booking_cqrs.domain.port.DomainEventPublisher;
 import dev.jpap.cinema_booking_cqrs.domain.port.ScreeningRepository;
 import dev.jpap.cinema_booking_cqrs.domain.port.TicketPurchaseRepository;
@@ -18,7 +17,7 @@ import java.time.Clock;
 public class PurchaseTicketsCommandHandler {
 
 	private final TransactionalCommandExecution commandExecution;
-	private final CatalogRepository catalogRepository;
+	private final CustomerRepository customerRepository;
 	private final ScreeningRepository screeningRepository;
 	private final TicketPurchaseRepository ticketPurchaseRepository;
 	private final DomainEventPublisher domainEventPublisher;
@@ -26,13 +25,13 @@ public class PurchaseTicketsCommandHandler {
 
 	public PurchaseTicketsCommandHandler(
 			TransactionalCommandExecution commandExecution,
-			CatalogRepository catalogRepository,
+			CustomerRepository customerRepository,
 			ScreeningRepository screeningRepository,
 			TicketPurchaseRepository ticketPurchaseRepository,
 			DomainEventPublisher domainEventPublisher,
 			Clock clock) {
 		this.commandExecution = commandExecution;
-		this.catalogRepository = catalogRepository;
+		this.customerRepository = customerRepository;
 		this.screeningRepository = screeningRepository;
 		this.ticketPurchaseRepository = ticketPurchaseRepository;
 		this.domainEventPublisher = domainEventPublisher;
@@ -42,21 +41,21 @@ public class PurchaseTicketsCommandHandler {
 	public TicketPurchaseId purchaseTickets(PurchaseTicketsCommand command) {
 		TicketPurchaseId ticketPurchaseId = TicketPurchaseId.generate();
 		CorrelationContext.replaceWith(ticketPurchaseId.value().toString());
-		CommandLogDescription logDescription = new CommandLogDescription(
-				"PurchaseTickets",
-				"ticketPurchase=" + ticketPurchaseId.abbreviated(),
-				"screening=%d seats=%s".formatted(
-						command.screeningId().value(), command.seats().toString().replace(" ", "")));
-		commandExecution.execute(logDescription, () -> sellAndStore(ticketPurchaseId, command));
+		String commandParameters = "ticketPurchase=%s screening=%d seats=%s".formatted(
+				ticketPurchaseId.abbreviated(),
+				command.screeningId().value(),
+				command.seats().toString().replace(" ", ""));
+		commandExecution.execute(
+				"PurchaseTickets", commandParameters, () -> sellAndStore(ticketPurchaseId, command));
 		return ticketPurchaseId;
 	}
 
 	private void sellAndStore(TicketPurchaseId ticketPurchaseId, PurchaseTicketsCommand command) {
-		if (!catalogRepository.existsCustomer(command.customerId())) {
-			throw new CustomerNotFoundException(command.customerId());
+		if (!customerRepository.exists(command.customerId())) {
+			throw new NotFoundException("Customer", command.customerId().value());
 		}
 		Screening screening = screeningRepository.findById(command.screeningId())
-				.orElseThrow(() -> new ScreeningNotFoundException(command.screeningId()));
+				.orElseThrow(() -> new NotFoundException("Screening", command.screeningId().value()));
 		TicketPurchase ticketPurchase = TicketPurchase.purchaseSeats(
 				ticketPurchaseId, command.customerId(), screening, command.seats(), clock.instant());
 		screeningRepository.save(screening);

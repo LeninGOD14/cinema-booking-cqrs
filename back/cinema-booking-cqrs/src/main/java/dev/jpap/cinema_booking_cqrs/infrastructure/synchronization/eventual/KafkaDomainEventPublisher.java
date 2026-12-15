@@ -14,6 +14,7 @@ import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.nio.charset.StandardCharsets;
 import java.util.List;
@@ -27,15 +28,15 @@ class KafkaDomainEventPublisher implements DomainEventPublisher {
 	private static final Logger KAFKA_LOGGER = LoggerFactory.getLogger("cinema.KAFKA");
 
 	private final KafkaTemplate<String, String> kafkaTemplate;
-	private final DomainEventEnvelopeMapper domainEventEnvelopeMapper;
+	private final JsonMapper jsonMapper;
 	private final String topic;
 
 	KafkaDomainEventPublisher(
 			KafkaTemplate<String, String> kafkaTemplate,
-			DomainEventEnvelopeMapper domainEventEnvelopeMapper,
+			JsonMapper jsonMapper,
 			SynchronizationProperties synchronizationProperties) {
 		this.kafkaTemplate = kafkaTemplate;
-		this.domainEventEnvelopeMapper = domainEventEnvelopeMapper;
+		this.jsonMapper = jsonMapper;
 		this.topic = synchronizationProperties.eventual().topic();
 	}
 
@@ -53,28 +54,25 @@ class KafkaDomainEventPublisher implements DomainEventPublisher {
 
 	private void sendWithoutFailingTheCommand(DomainEvent event) {
 		String eventType = event.getClass().getSimpleName();
-		String screeningKey = Long.toString(DomainEventEnvelopeMapper.findScreeningId(event).value());
 		try {
-			RecordMetadata recordMetadata =
-					kafkaTemplate.send(composeRecord(event, screeningKey)).join().getRecordMetadata();
+			RecordMetadata recordMetadata = kafkaTemplate.send(composeRecord(event)).join().getRecordMetadata();
 			KAFKA_LOGGER.info("published {} partition={} offset={}",
 					eventType, recordMetadata.partition(), recordMetadata.offset());
 		} catch (RuntimeException exception) {
 			KAFKA_LOGGER.error(
-					"lost {} event={} aggregate={} screening={} cause={} "
-							+ "action=\"POST /api/administration/read-models/rebuild\"",
+					"lost {} event={} aggregate={} cause={} action=\"POST /api/administration/read-models/rebuild\"",
 					eventType,
 					event.eventId(),
 					event.aggregateId(),
-					screeningKey,
 					NestedExceptionUtils.getMostSpecificCause(exception).getClass().getSimpleName());
 		}
 	}
 
-	private ProducerRecord<String, String> composeRecord(DomainEvent event, String screeningKey) {
+	private ProducerRecord<String, String> composeRecord(DomainEvent event) {
 		String correlationId = CorrelationContext.currentCorrelationId();
-		ProducerRecord<String, String> producerRecord = new ProducerRecord<>(
-				topic, screeningKey, domainEventEnvelopeMapper.toJson(event, correlationId));
+		String envelopeJson = jsonMapper.writeValueAsString(DomainEventEnvelope.wrap(event, correlationId, jsonMapper));
+		ProducerRecord<String, String> producerRecord =
+				new ProducerRecord<>(topic, DomainEventEnvelope.screeningKey(event), envelopeJson);
 		producerRecord.headers().add(CORRELATION_ID_HEADER, correlationId.getBytes(StandardCharsets.UTF_8));
 		return producerRecord;
 	}

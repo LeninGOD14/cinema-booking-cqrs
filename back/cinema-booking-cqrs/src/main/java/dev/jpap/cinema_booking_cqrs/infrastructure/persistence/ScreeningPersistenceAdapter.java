@@ -1,8 +1,6 @@
 package dev.jpap.cinema_booking_cqrs.infrastructure.persistence;
 
-import dev.jpap.cinema_booking_cqrs.domain.exception.AuditoriumAlreadyBookedException;
-import dev.jpap.cinema_booking_cqrs.domain.exception.ConcurrentScreeningUpdateException;
-import dev.jpap.cinema_booking_cqrs.domain.exception.ConflictingStateException;
+import dev.jpap.cinema_booking_cqrs.domain.catalog.SeatLayout;
 import dev.jpap.cinema_booking_cqrs.domain.exception.SeatAlreadyTakenException;
 import dev.jpap.cinema_booking_cqrs.domain.port.ScreeningRepository;
 import dev.jpap.cinema_booking_cqrs.domain.screening.Screening;
@@ -14,63 +12,53 @@ import org.springframework.stereotype.Repository;
 
 import java.util.Optional;
 import java.util.Set;
+import java.util.SortedSet;
 import java.util.TreeSet;
+import java.util.stream.Collectors;
 
 @Repository
 class ScreeningPersistenceAdapter implements ScreeningRepository {
 
 	private final ScreeningJpaRepository screeningJpaRepository;
-	private final AuditoriumJpaRepository auditoriumJpaRepository;
 
-	ScreeningPersistenceAdapter(
-			ScreeningJpaRepository screeningJpaRepository,
-			AuditoriumJpaRepository auditoriumJpaRepository) {
+	ScreeningPersistenceAdapter(ScreeningJpaRepository screeningJpaRepository) {
 		this.screeningJpaRepository = screeningJpaRepository;
-		this.auditoriumJpaRepository = auditoriumJpaRepository;
-	}
-
-	@Override
-	public ScreeningId nextScreeningId() {
-		return new ScreeningId(screeningJpaRepository.nextScreeningId());
 	}
 
 	@Override
 	public Optional<Screening> findById(ScreeningId screeningId) {
-		return screeningJpaRepository.findById(screeningId.value()).map(ScreeningPersistenceMapper::toDomain);
+		return screeningJpaRepository.findById(screeningId.value()).map(ScreeningPersistenceAdapter::toDomain);
 	}
 
 	@Override
 	public void save(Screening screening) {
-		screeningJpaRepository.findById(screening.id().value()).ifPresentOrElse(
-				storedScreening -> updateSoldSeats(storedScreening, screening),
-				() -> insert(screening));
-	}
-
-	private void insert(Screening screening) {
-		AuditoriumJpaEntity auditorium =
-				auditoriumJpaRepository.getReferenceById(screening.auditoriumId().value());
-		try {
-			screeningJpaRepository.saveAndFlush(ScreeningPersistenceMapper.toNewEntity(screening, auditorium));
-		} catch (DataIntegrityViolationException exception) {
-			throw new AuditoriumAlreadyBookedException(screening.auditoriumId(), screening.startsAt());
-		}
-	}
-
-	private void updateSoldSeats(ScreeningJpaEntity storedScreening, Screening screening) {
-		Set<SeatCode> newlySoldSeats = new TreeSet<>(screening.takenSeats());
-		newlySoldSeats.removeAll(SeatCodePersistenceMapper.toDomain(storedScreening.soldSeatCodes()));
-		storedScreening.replaceSoldSeatCodes(SeatCodePersistenceMapper.toColumnTexts(screening.takenSeats()));
+		ScreeningJpaEntity storedScreening = screeningJpaRepository.findById(screening.id().value()).orElseThrow();
+		SortedSet<SeatCode> newlySoldSeats = new TreeSet<>(screening.takenSeats());
+		storedScreening.soldSeatCodes().forEach(seatCode -> newlySoldSeats.remove(SeatCode.parse(seatCode)));
+		storedScreening.replaceSoldSeatCodes(screening.takenSeats().stream()
+				.map(SeatCode::toString)
+				.collect(Collectors.toSet()));
 		try {
 			screeningJpaRepository.flush();
 		} catch (OptimisticLockingFailureException | DataIntegrityViolationException exception) {
-			throw translateConflict(screening, newlySoldSeats);
+			if (newlySoldSeats.isEmpty()) {
+				throw exception;
+			}
+			throw new SeatAlreadyTakenException(newlySoldSeats);
 		}
 	}
 
-	private ConflictingStateException translateConflict(Screening screening, Set<SeatCode> newlySoldSeats) {
-		return newlySoldSeats.isEmpty()
-				? new ConcurrentScreeningUpdateException(screening.id())
-				: new SeatAlreadyTakenException(newlySoldSeats);
+	private static Screening toDomain(ScreeningJpaEntity screening) {
+		AuditoriumJpaEntity auditorium = screening.auditorium();
+		Set<SeatCode> takenSeats = screening.soldSeatCodes().stream()
+				.map(SeatCode::parse)
+				.collect(Collectors.toSet());
+		return new Screening(
+				new ScreeningId(screening.id()),
+				auditorium.screeningFormat(),
+				new SeatLayout(auditorium.rowCount(), auditorium.seatsPerRow()),
+				screening.startsAt(),
+				takenSeats);
 	}
 
 }

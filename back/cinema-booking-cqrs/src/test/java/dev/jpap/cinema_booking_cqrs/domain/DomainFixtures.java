@@ -1,9 +1,5 @@
 package dev.jpap.cinema_booking_cqrs.domain;
 
-import dev.jpap.cinema_booking_cqrs.domain.catalog.Auditorium;
-import dev.jpap.cinema_booking_cqrs.domain.catalog.AuditoriumId;
-import dev.jpap.cinema_booking_cqrs.domain.catalog.CinemaComplexId;
-import dev.jpap.cinema_booking_cqrs.domain.catalog.MovieId;
 import dev.jpap.cinema_booking_cqrs.domain.catalog.ScreeningFormat;
 import dev.jpap.cinema_booking_cqrs.domain.catalog.SeatLayout;
 import dev.jpap.cinema_booking_cqrs.domain.purchase.CustomerId;
@@ -26,14 +22,9 @@ public final class DomainFixtures {
 	private DomainFixtures() {
 	}
 
-	public static Auditorium vipAuditorium() {
-		return new Auditorium(
-				new AuditoriumId(4), new CinemaComplexId(1), "Sala 4", ScreeningFormat.VIP, new SeatLayout(4, 8));
-	}
-
-	public static Screening scheduledScreening() {
-		return Screening.schedule(
-				new ScreeningId(1000), new MovieId(2), vipAuditorium(), SCREENING_START, CURRENT_TIME);
+	public static Screening vipScreening() {
+		return new Screening(
+				new ScreeningId(1000), ScreeningFormat.VIP, new SeatLayout(4, 8), SCREENING_START, Set.of());
 	}
 
 	public static Set<SeatCode> seats(String... seatCodes) {

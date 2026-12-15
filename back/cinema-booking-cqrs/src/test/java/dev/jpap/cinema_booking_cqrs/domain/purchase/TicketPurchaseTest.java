@@ -3,7 +3,6 @@ package dev.jpap.cinema_booking_cqrs.domain.purchase;
 import dev.jpap.cinema_booking_cqrs.domain.event.TicketPurchaseCancelled;
 import dev.jpap.cinema_booking_cqrs.domain.event.TicketsPurchased;
 import dev.jpap.cinema_booking_cqrs.domain.exception.CancellationDeadlineExceededException;
-import dev.jpap.cinema_booking_cqrs.domain.exception.TicketPurchaseAlreadyCancelledException;
 import dev.jpap.cinema_booking_cqrs.domain.screening.Screening;
 import dev.jpap.cinema_booking_cqrs.domain.screening.SeatCode;
 import dev.jpap.cinema_booking_cqrs.domain.shared.Money;
@@ -15,7 +14,7 @@ import java.time.Instant;
 import static dev.jpap.cinema_booking_cqrs.domain.DomainFixtures.CURRENT_TIME;
 import static dev.jpap.cinema_booking_cqrs.domain.DomainFixtures.CUSTOMER_ID;
 import static dev.jpap.cinema_booking_cqrs.domain.DomainFixtures.SCREENING_START;
-import static dev.jpap.cinema_booking_cqrs.domain.DomainFixtures.scheduledScreening;
+import static dev.jpap.cinema_booking_cqrs.domain.DomainFixtures.vipScreening;
 import static dev.jpap.cinema_booking_cqrs.domain.DomainFixtures.seats;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
@@ -24,7 +23,7 @@ class TicketPurchaseTest {
 
 	private static final Instant CANCELLATION_DEADLINE = SCREENING_START.minus(Duration.ofHours(2));
 
-	private final Screening screening = scheduledScreening();
+	private final Screening screening = vipScreening();
 
 	@Test
 	void shouldConfirmPurchaseAndRegisterTicketsPurchasedEvent() {
@@ -67,13 +66,15 @@ class TicketPurchaseTest {
 	}
 
 	@Test
-	void shouldRejectCancellingTwiceWithoutReleasingSeatsSoldAgain() {
+	void shouldIgnoreSecondCancellationWithoutReleasingSeatsSoldAgain() {
 		TicketPurchase ticketPurchase = purchaseSeats("B1");
 		ticketPurchase.cancel(screening, CURRENT_TIME);
+		ticketPurchase.releaseRegisteredEvents();
 		purchaseSeats("B1");
 
-		assertThatExceptionOfType(TicketPurchaseAlreadyCancelledException.class)
-				.isThrownBy(() -> ticketPurchase.cancel(screening, CURRENT_TIME));
+		ticketPurchase.cancel(screening, CURRENT_TIME);
+
+		assertThat(ticketPurchase.releaseRegisteredEvents()).isEmpty();
 		assertThat(screening.takenSeats()).hasSize(1);
 	}
 

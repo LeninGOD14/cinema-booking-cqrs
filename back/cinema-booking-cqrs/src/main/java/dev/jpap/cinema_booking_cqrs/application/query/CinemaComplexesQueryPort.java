@@ -4,6 +4,6 @@ import java.util.List;
 
 public interface CinemaComplexesQueryPort {
 
-	List<CityView> findCitiesWithCinemaComplexes();
+	List<CinemaComplexView> findCinemaComplexes();
 
 }

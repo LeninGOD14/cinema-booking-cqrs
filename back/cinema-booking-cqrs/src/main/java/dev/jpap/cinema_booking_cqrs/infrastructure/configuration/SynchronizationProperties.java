@@ -10,7 +10,7 @@ public record SynchronizationProperties(
 		SynchronizationMode mode,
 		Eventual eventual,
 		BoxOfficeReport boxOfficeReport,
-		boolean rebuildOnStartupWhenEmpty) {
+		boolean rebuildOnStartup) {
 
 	public record Eventual(String topic, String consumerGroup, Duration artificialDelay) {
 	}

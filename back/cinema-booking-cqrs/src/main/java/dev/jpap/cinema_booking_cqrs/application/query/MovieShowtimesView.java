@@ -7,6 +7,5 @@ public record MovieShowtimesView(
 		String title,
 		int durationInMinutes,
 		String ageRating,
-		List<String> genres,
 		List<ScreeningShowtimeView> screenings) {
 }

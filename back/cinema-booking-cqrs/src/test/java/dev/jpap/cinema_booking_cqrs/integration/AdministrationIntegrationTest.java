@@ -1,12 +1,9 @@
 package dev.jpap.cinema_booking_cqrs.integration;
 
-import dev.jpap.cinema_booking_cqrs.application.command.ScheduleScreeningCommand;
-import dev.jpap.cinema_booking_cqrs.application.command.ScheduleScreeningCommandHandler;
-import dev.jpap.cinema_booking_cqrs.application.projection.BoxOfficeReportUpdater;
 import dev.jpap.cinema_booking_cqrs.application.query.BoxOfficeReportQueryPort;
-import dev.jpap.cinema_booking_cqrs.domain.catalog.AuditoriumId;
-import dev.jpap.cinema_booking_cqrs.domain.catalog.MovieId;
 import dev.jpap.cinema_booking_cqrs.domain.screening.ScreeningId;
+import dev.jpap.cinema_booking_cqrs.infrastructure.synchronization.ondemand.ReadModelRebuilder;
+import dev.jpap.cinema_booking_cqrs.infrastructure.synchronization.scheduled.BoxOfficeReportScheduledJob;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -15,7 +12,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.ApplicationContext;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
@@ -32,26 +29,30 @@ import static org.assertj.core.api.Assertions.assertThat;
 class AdministrationIntegrationTest {
 
 	private static final ZoneId TIME_ZONE = ZoneId.of("America/Guayaquil");
+	private static final long STANDARD_AUDITORIUM_ID = 7;
 
 	@Autowired
 	private MockMvcTester mockMvcTester;
 	@Autowired
 	private ApplicationContext applicationContext;
 	@Autowired
+	private JdbcClient jdbcClient;
+	@Autowired
 	private StringRedisTemplate stringRedisTemplate;
 	@Autowired
-	private ScheduleScreeningCommandHandler scheduleScreeningCommandHandler;
+	private ReadModelRebuilder readModelRebuilder;
 	@Autowired
-	private BoxOfficeReportUpdater boxOfficeReportUpdater;
+	private BoxOfficeReportScheduledJob boxOfficeReportScheduledJob;
 	@Autowired
 	private BoxOfficeReportQueryPort boxOfficeReportQueryPort;
 
 	private ScreeningId screeningId;
 
 	@BeforeEach
-	void scheduleScreening() {
-		screeningId = scheduleScreeningCommandHandler.scheduleScreening(new ScheduleScreeningCommand(
-				new MovieId(1), new AuditoriumId(11), Instant.now().plus(Duration.ofDays(60))));
+	void insertScreening() {
+		screeningId = TestScreenings.insertScreening(
+				jdbcClient, 1, STANDARD_AUDITORIUM_ID, Instant.now().plus(Duration.ofDays(60)));
+		readModelRebuilder.rebuild();
 	}
 
 	@Test
@@ -60,19 +61,6 @@ class AdministrationIntegrationTest {
 		assertThat(mockMvcTester.get().uri("/api/administration/synchronization/status"))
 				.hasStatus(HttpStatus.OK)
 				.bodyJson().extractingPath("$.mode").isEqualTo("IMMEDIATE");
-	}
-
-	@Test
-	void shouldConfirmOnlyOneSimulatedPurchase() {
-		MvcTestResult simulation = mockMvcTester.post().uri("/api/administration/simulations/concurrent-purchases")
-				.contentType(MediaType.APPLICATION_JSON)
-				.content("{\"screeningId\":%d,\"seatCodes\":[\"A1\",\"A2\"],\"concurrentAttempts\":15}"
-						.formatted(screeningId.value()))
-				.exchange();
-
-		assertThat(simulation).hasStatus(HttpStatus.OK);
-		assertThat(simulation).bodyJson().extractingPath("$.confirmedCount").isEqualTo(1);
-		assertThat(simulation).bodyJson().extractingPath("$.rejectionsByRule.SeatAlreadyTaken").isEqualTo(14);
 	}
 
 	@Test
@@ -87,10 +75,10 @@ class AdministrationIntegrationTest {
 
 	@Test
 	void shouldStoreTodayBoxOfficeReportForEveryCinemaComplex() {
-		boxOfficeReportUpdater.updateTodayReport();
+		boxOfficeReportScheduledJob.updateTodayReport();
 
 		assertThat(boxOfficeReportQueryPort.findBoxOfficeReport(LocalDate.now(TIME_ZONE)))
-				.hasSize(4)
+				.hasSize(3)
 				.allSatisfy(cinemaComplex -> assertThat(cinemaComplex.screenings()).isNotEmpty());
 	}
 

@@ -4,22 +4,19 @@ import dev.jpap.cinema_booking_cqrs.application.command.CancelTicketPurchaseComm
 import dev.jpap.cinema_booking_cqrs.application.command.CancelTicketPurchaseCommandHandler;
 import dev.jpap.cinema_booking_cqrs.application.command.PurchaseTicketsCommand;
 import dev.jpap.cinema_booking_cqrs.application.command.PurchaseTicketsCommandHandler;
-import dev.jpap.cinema_booking_cqrs.application.command.ScheduleScreeningCommand;
-import dev.jpap.cinema_booking_cqrs.application.command.ScheduleScreeningCommandHandler;
 import dev.jpap.cinema_booking_cqrs.application.query.CustomerTicketView;
 import dev.jpap.cinema_booking_cqrs.application.query.CustomerTicketsQueryPort;
 import dev.jpap.cinema_booking_cqrs.application.query.SeatMapQueryPort;
-import dev.jpap.cinema_booking_cqrs.application.query.SynchronizationLagsQueryPort;
-import dev.jpap.cinema_booking_cqrs.domain.catalog.AuditoriumId;
-import dev.jpap.cinema_booking_cqrs.domain.catalog.MovieId;
 import dev.jpap.cinema_booking_cqrs.domain.purchase.CustomerId;
 import dev.jpap.cinema_booking_cqrs.domain.purchase.TicketPurchaseId;
 import dev.jpap.cinema_booking_cqrs.domain.screening.ScreeningId;
 import dev.jpap.cinema_booking_cqrs.domain.screening.SeatCode;
+import dev.jpap.cinema_booking_cqrs.infrastructure.synchronization.ondemand.ReadModelRebuilder;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 
 import java.time.Duration;
@@ -36,13 +33,16 @@ import static org.awaitility.Awaitility.await;
 @AutoConfigureMockMvc
 class EventualSynchronizationIntegrationTest {
 
+	private static final long VIP_AUDITORIUM_ID = 6;
 	private static final CustomerId CUSTOMER_ID = new CustomerId(5);
 	private static final Duration PROJECTION_TIMEOUT = Duration.ofSeconds(30);
 
 	@Autowired
 	private MockMvcTester mockMvcTester;
 	@Autowired
-	private ScheduleScreeningCommandHandler scheduleScreeningCommandHandler;
+	private JdbcClient jdbcClient;
+	@Autowired
+	private ReadModelRebuilder readModelRebuilder;
 	@Autowired
 	private PurchaseTicketsCommandHandler purchaseTicketsCommandHandler;
 	@Autowired
@@ -51,14 +51,12 @@ class EventualSynchronizationIntegrationTest {
 	private SeatMapQueryPort seatMapQueryPort;
 	@Autowired
 	private CustomerTicketsQueryPort customerTicketsQueryPort;
-	@Autowired
-	private SynchronizationLagsQueryPort synchronizationLagsQueryPort;
 
 	@Test
 	void shouldProjectPurchaseAndCancellationAfterTheCommandHasFinished() {
-		ScreeningId screeningId = scheduleScreeningCommandHandler.scheduleScreening(new ScheduleScreeningCommand(
-				new MovieId(3), new AuditoriumId(14), Instant.now().plus(Duration.ofDays(50))));
-		await().atMost(PROJECTION_TIMEOUT).until(() -> seatMapQueryPort.findSeatMap(screeningId.value()).isPresent());
+		ScreeningId screeningId = TestScreenings.insertScreening(
+				jdbcClient, 3, VIP_AUDITORIUM_ID, Instant.now().plus(Duration.ofDays(50)));
+		readModelRebuilder.rebuild();
 
 		TicketPurchaseId ticketPurchaseId = purchaseTicketsCommandHandler.purchaseTickets(new PurchaseTicketsCommand(
 				screeningId, CUSTOMER_ID, List.of(SeatCode.parse("A1"), SeatCode.parse("A2"))));
@@ -75,14 +73,6 @@ class EventualSynchronizationIntegrationTest {
 		assertThat(statusesOf(ticketPurchaseId)).containsExactly("CONFIRMED");
 		await().atMost(PROJECTION_TIMEOUT).until(() -> statusesOf(ticketPurchaseId).contains("CANCELLED"));
 		assertThat(takenSeats(screeningId)).isEmpty();
-		await().atMost(PROJECTION_TIMEOUT).untilAsserted(() ->
-				assertThat(synchronizationLagsQueryPort.findRecentLags())
-						.filteredOn(lag -> lag.aggregateId().equals(ticketPurchaseId.value().toString()))
-						.hasSize(2)
-						.allSatisfy(lag -> {
-							assertThat(lag.synchronizationMode()).isEqualTo("EVENTUAL");
-							assertThat(lag.lagMilliseconds()).isGreaterThanOrEqualTo(700);
-						}));
 	}
 
 	private List<String> takenSeats(ScreeningId screeningId) {

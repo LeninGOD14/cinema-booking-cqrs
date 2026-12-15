@@ -1,7 +1,7 @@
 package dev.jpap.cinema_booking_cqrs.infrastructure.readmodel;
 
+import dev.jpap.cinema_booking_cqrs.application.query.CinemaComplexView;
 import dev.jpap.cinema_booking_cqrs.application.query.CinemaComplexesQueryPort;
-import dev.jpap.cinema_booking_cqrs.application.query.CityView;
 import dev.jpap.cinema_booking_cqrs.infrastructure.logging.QueryExecutionLogger;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Repository;
@@ -26,13 +26,15 @@ class CinemaComplexesRedisAdapter implements CinemaComplexesQueryPort {
 	}
 
 	@Override
-	public List<CityView> findCitiesWithCinemaComplexes() {
-		return queryExecutionLogger.measure("CinemaComplexes", "redis", this::readCities);
+	public List<CinemaComplexView> findCinemaComplexes() {
+		return queryExecutionLogger.measure("CinemaComplexes", "redis", this::readCinemaComplexes);
 	}
 
-	private List<CityView> readCities() {
-		String citiesJson = stringRedisTemplate.opsForValue().get(ReadModelKeys.CINEMA_COMPLEXES);
-		return citiesJson == null ? List.of() : List.of(jsonMapper.readValue(citiesJson, CityView[].class));
+	private List<CinemaComplexView> readCinemaComplexes() {
+		String cinemaComplexesJson = stringRedisTemplate.opsForValue().get(ReadModelKeys.CINEMA_COMPLEXES);
+		return cinemaComplexesJson == null
+				? List.of()
+				: List.of(jsonMapper.readValue(cinemaComplexesJson, CinemaComplexView[].class));
 	}
 
 }

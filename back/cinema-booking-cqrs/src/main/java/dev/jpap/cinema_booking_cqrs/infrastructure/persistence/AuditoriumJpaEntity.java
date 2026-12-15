@@ -13,26 +13,12 @@ class AuditoriumJpaEntity {
 
 	@Id
 	private Long id;
-	private Long cinemaComplexId;
-	private String name;
 	@Enumerated(EnumType.STRING)
 	private ScreeningFormat screeningFormat;
 	private int rowCount;
 	private int seatsPerRow;
 
 	protected AuditoriumJpaEntity() {
-	}
-
-	Long id() {
-		return id;
-	}
-
-	Long cinemaComplexId() {
-		return cinemaComplexId;
-	}
-
-	String name() {
-		return name;
 	}
 
 	ScreeningFormat screeningFormat() {

@@ -11,6 +11,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
@@ -22,15 +23,15 @@ class KafkaDomainEventConsumer {
 	private static final Logger SYNCHRONIZATION_LOGGER = LoggerFactory.getLogger("cinema.SYNC");
 
 	private final ProjectionDispatcher projectionDispatcher;
-	private final DomainEventEnvelopeMapper domainEventEnvelopeMapper;
+	private final JsonMapper jsonMapper;
 	private final Duration artificialDelay;
 
 	KafkaDomainEventConsumer(
 			ProjectionDispatcher projectionDispatcher,
-			DomainEventEnvelopeMapper domainEventEnvelopeMapper,
+			JsonMapper jsonMapper,
 			SynchronizationProperties synchronizationProperties) {
 		this.projectionDispatcher = projectionDispatcher;
-		this.domainEventEnvelopeMapper = domainEventEnvelopeMapper;
+		this.jsonMapper = jsonMapper;
 		this.artificialDelay = synchronizationProperties.eventual().artificialDelay();
 	}
 
@@ -51,8 +52,8 @@ class KafkaDomainEventConsumer {
 
 	private void dispatchWithoutBlockingThePartition(ConsumerRecord<String, String> consumerRecord) {
 		try {
-			projectionDispatcher.dispatch(
-					domainEventEnvelopeMapper.toDomainEvent(consumerRecord.value()), SynchronizationMode.EVENTUAL);
+			DomainEventEnvelope envelope = jsonMapper.readValue(consumerRecord.value(), DomainEventEnvelope.class);
+			projectionDispatcher.dispatch(envelope.unwrap(jsonMapper), SynchronizationMode.EVENTUAL);
 		} catch (RuntimeException exception) {
 			SYNCHRONIZATION_LOGGER.error(
 					"{} partition={} offset={} screening={} not projected cause={} "

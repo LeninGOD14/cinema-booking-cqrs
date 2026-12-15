@@ -1,7 +1,5 @@
 package dev.jpap.cinema_booking_cqrs.domain.screening;
 
-import dev.jpap.cinema_booking_cqrs.domain.exception.InvalidSeatCodeException;
-
 import java.util.Comparator;
 import java.util.regex.Pattern;
 
@@ -13,7 +11,7 @@ public record SeatCode(char row, int number) implements Comparable<SeatCode> {
 
 	public static SeatCode parse(String text) {
 		if (!SEAT_CODE_PATTERN.matcher(text).matches()) {
-			throw new InvalidSeatCodeException(text);
+			throw new IllegalArgumentException("Invalid seat code: " + text);
 		}
 		return new SeatCode(text.charAt(0), Integer.parseInt(text.substring(1)));
 	}

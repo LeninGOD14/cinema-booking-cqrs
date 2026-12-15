@@ -3,7 +3,6 @@ package dev.jpap.cinema_booking_cqrs.domain.purchase;
 import dev.jpap.cinema_booking_cqrs.domain.event.TicketPurchaseCancelled;
 import dev.jpap.cinema_booking_cqrs.domain.event.TicketsPurchased;
 import dev.jpap.cinema_booking_cqrs.domain.exception.CancellationDeadlineExceededException;
-import dev.jpap.cinema_booking_cqrs.domain.exception.TicketPurchaseAlreadyCancelledException;
 import dev.jpap.cinema_booking_cqrs.domain.screening.Screening;
 import dev.jpap.cinema_booking_cqrs.domain.screening.ScreeningId;
 import dev.jpap.cinema_booking_cqrs.domain.screening.SeatCode;
@@ -64,9 +63,6 @@ public class TicketPurchase extends AggregateRoot {
 				id,
 				screening.id(),
 				customerId,
-				screening.movieId(),
-				screening.cinemaComplexId(),
-				screening.startsAt(),
 				List.copyOf(ticketPurchase.seats),
 				total));
 		return ticketPurchase;
@@ -88,7 +84,7 @@ public class TicketPurchase extends AggregateRoot {
 			throw new IllegalArgumentException("Ticket purchase belongs to a different screening");
 		}
 		if (status == TicketPurchaseStatus.CANCELLED) {
-			throw new TicketPurchaseAlreadyCancelledException(id);
+			return;
 		}
 		if (currentTime.isAfter(screening.startsAt().minus(CANCELLATION_NOTICE))) {
 			throw new CancellationDeadlineExceededException(id);
@@ -101,10 +97,6 @@ public class TicketPurchase extends AggregateRoot {
 				id,
 				screeningId,
 				customerId,
-				screening.movieId(),
-				screening.cinemaComplexId(),
-				screening.startsAt(),
-				purchasedAt,
 				List.copyOf(seats)));
 	}
 

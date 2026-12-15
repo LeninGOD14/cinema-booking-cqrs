@@ -1,8 +1,7 @@
 package dev.jpap.cinema_booking_cqrs.application.command;
 
 import dev.jpap.cinema_booking_cqrs.application.correlation.CorrelationContext;
-import dev.jpap.cinema_booking_cqrs.domain.exception.ScreeningNotFoundException;
-import dev.jpap.cinema_booking_cqrs.domain.exception.TicketPurchaseNotFoundException;
+import dev.jpap.cinema_booking_cqrs.domain.exception.NotFoundException;
 import dev.jpap.cinema_booking_cqrs.domain.port.DomainEventPublisher;
 import dev.jpap.cinema_booking_cqrs.domain.port.ScreeningRepository;
 import dev.jpap.cinema_booking_cqrs.domain.port.TicketPurchaseRepository;
@@ -38,16 +37,17 @@ public class CancelTicketPurchaseCommandHandler {
 	public void cancelTicketPurchase(CancelTicketPurchaseCommand command) {
 		TicketPurchaseId ticketPurchaseId = command.ticketPurchaseId();
 		CorrelationContext.replaceWith(ticketPurchaseId.value().toString());
-		CommandLogDescription logDescription = CommandLogDescription.withoutGeneratedIdentifier(
-				"CancelTicketPurchase", "ticketPurchase=" + ticketPurchaseId.abbreviated());
-		commandExecution.execute(logDescription, () -> cancelAndStore(ticketPurchaseId));
+		commandExecution.execute(
+				"CancelTicketPurchase",
+				"ticketPurchase=" + ticketPurchaseId.abbreviated(),
+				() -> cancelAndStore(ticketPurchaseId));
 	}
 
 	private void cancelAndStore(TicketPurchaseId ticketPurchaseId) {
 		TicketPurchase ticketPurchase = ticketPurchaseRepository.findById(ticketPurchaseId)
-				.orElseThrow(() -> new TicketPurchaseNotFoundException(ticketPurchaseId));
+				.orElseThrow(() -> new NotFoundException("Ticket purchase", ticketPurchaseId.value()));
 		Screening screening = screeningRepository.findById(ticketPurchase.screeningId())
-				.orElseThrow(() -> new ScreeningNotFoundException(ticketPurchase.screeningId()));
+				.orElseThrow(() -> new NotFoundException("Screening", ticketPurchase.screeningId().value()));
 		ticketPurchase.cancel(screening, clock.instant());
 		screeningRepository.save(screening);
 		ticketPurchaseRepository.save(ticketPurchase);

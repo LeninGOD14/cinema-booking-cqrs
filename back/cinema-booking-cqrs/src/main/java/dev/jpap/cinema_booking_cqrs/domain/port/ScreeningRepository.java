@@ -7,8 +7,6 @@ import java.util.Optional;
 
 public interface ScreeningRepository {
 
-	ScreeningId nextScreeningId();
-
 	Optional<Screening> findById(ScreeningId screeningId);
 
 	void save(Screening screening);

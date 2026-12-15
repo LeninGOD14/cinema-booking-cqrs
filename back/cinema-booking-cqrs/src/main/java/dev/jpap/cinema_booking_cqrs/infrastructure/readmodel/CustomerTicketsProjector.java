@@ -8,26 +8,19 @@ import dev.jpap.cinema_booking_cqrs.domain.purchase.CustomerId;
 import dev.jpap.cinema_booking_cqrs.domain.purchase.TicketPurchaseStatus;
 import dev.jpap.cinema_booking_cqrs.domain.screening.SeatCode;
 import dev.jpap.cinema_booking_cqrs.domain.shared.DomainEvent;
-import org.springframework.core.annotation.Order;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.json.JsonMapper;
 
 @Component
-@Order(3)
 class CustomerTicketsProjector implements ReadModelProjector {
 
 	private final StringRedisTemplate stringRedisTemplate;
 	private final JsonMapper jsonMapper;
-	private final SeatMapLayoutReader seatMapLayoutReader;
 
-	CustomerTicketsProjector(
-			StringRedisTemplate stringRedisTemplate,
-			JsonMapper jsonMapper,
-			SeatMapLayoutReader seatMapLayoutReader) {
+	CustomerTicketsProjector(StringRedisTemplate stringRedisTemplate, JsonMapper jsonMapper) {
 		this.stringRedisTemplate = stringRedisTemplate;
 		this.jsonMapper = jsonMapper;
-		this.seatMapLayoutReader = seatMapLayoutReader;
 	}
 
 	@Override
@@ -45,7 +38,12 @@ class CustomerTicketsProjector implements ReadModelProjector {
 	}
 
 	private void addTicket(TicketsPurchased purchased) {
-		SeatMapLayout layout = seatMapLayoutReader.readRequiredLayout(purchased.screeningId());
+		long screeningId = purchased.screeningId().value();
+		String layoutJson = stringRedisTemplate.opsForValue().get(ReadModelKeys.seatMapLayout(screeningId));
+		if (layoutJson == null) {
+			throw new IllegalStateException("Read model has no seat map layout for screening " + screeningId);
+		}
+		SeatMapLayout layout = jsonMapper.readValue(layoutJson, SeatMapLayout.class);
 		storeTicket(purchased.customerId(), new CustomerTicketView(
 				purchased.ticketPurchaseId().value(),
 				TicketPurchaseStatus.CONFIRMED.name(),
@@ -53,7 +51,7 @@ class CustomerTicketsProjector implements ReadModelProjector {
 				layout.cinemaComplexName(),
 				layout.auditoriumName(),
 				layout.screeningFormat(),
-				purchased.startsAt(),
+				layout.startsAt(),
 				purchased.seats().stream().map(SeatCode::toString).toList(),
 				purchased.total().amount(),
 				purchased.occurredAt()));
@@ -64,7 +62,7 @@ class CustomerTicketsProjector implements ReadModelProjector {
 		String ticketJson = stringRedisTemplate.<String, String>opsForHash()
 				.get(ReadModelKeys.customerTickets(cancelled.customerId().value()), ticketPurchaseId);
 		if (ticketJson == null) {
-			throw new IncompleteReadModelException("ticket purchase " + ticketPurchaseId);
+			throw new IllegalStateException("Read model has no ticket purchase " + ticketPurchaseId);
 		}
 		CustomerTicketView ticket = jsonMapper.readValue(ticketJson, CustomerTicketView.class);
 		storeTicket(cancelled.customerId(), new CustomerTicketView(

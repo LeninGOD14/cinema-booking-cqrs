@@ -1,6 +1,5 @@
 package dev.jpap.cinema_booking_cqrs.infrastructure.synchronization.ondemand;
 
-import dev.jpap.cinema_booking_cqrs.application.projection.ReadModelRebuilder;
 import dev.jpap.cinema_booking_cqrs.infrastructure.configuration.SynchronizationProperties;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -25,13 +24,11 @@ class ReadModelRebuildOnStartup implements ApplicationRunner {
 
 	@Override
 	public void run(ApplicationArguments arguments) {
-		if (!synchronizationProperties.rebuildOnStartupWhenEmpty()) {
+		if (!synchronizationProperties.rebuildOnStartup()) {
 			return;
 		}
 		try {
-			if (readModelRebuilder.isReadModelOutdated()) {
-				readModelRebuilder.rebuild();
-			}
+			readModelRebuilder.rebuild();
 		} catch (DataAccessException exception) {
 			JOB_LOGGER.error("ReadModelRebuild failed on startup cause={}", exception.getClass().getSimpleName());
 		}

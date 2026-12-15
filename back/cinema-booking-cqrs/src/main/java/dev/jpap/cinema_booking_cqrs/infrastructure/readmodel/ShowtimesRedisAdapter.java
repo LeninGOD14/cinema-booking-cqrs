@@ -1,5 +1,7 @@
 package dev.jpap.cinema_booking_cqrs.infrastructure.readmodel;
 
+import dev.jpap.cinema_booking_cqrs.application.query.MovieShowtimesView;
+import dev.jpap.cinema_booking_cqrs.application.query.ScreeningShowtimeView;
 import dev.jpap.cinema_booking_cqrs.application.query.ShowtimesQueryPort;
 import dev.jpap.cinema_booking_cqrs.application.query.ShowtimesView;
 import dev.jpap.cinema_booking_cqrs.infrastructure.logging.QueryExecutionLogger;
@@ -37,9 +39,35 @@ class ShowtimesRedisAdapter implements ShowtimesQueryPort {
 	private ShowtimesView readShowtimes(long cinemaComplexId, LocalDate date) {
 		String showtimesJson =
 				stringRedisTemplate.opsForValue().get(ReadModelKeys.showtimes(cinemaComplexId, date));
-		return showtimesJson == null
-				? new ShowtimesView(cinemaComplexId, date, List.of())
-				: jsonMapper.readValue(showtimesJson, ShowtimesView.class);
+		if (showtimesJson == null) {
+			return new ShowtimesView(cinemaComplexId, date, List.of());
+		}
+		ShowtimesView showtimes = jsonMapper.readValue(showtimesJson, ShowtimesView.class);
+		return new ShowtimesView(
+				showtimes.cinemaComplexId(),
+				showtimes.date(),
+				showtimes.movies().stream().map(this::withCurrentAvailability).toList());
+	}
+
+	private MovieShowtimesView withCurrentAvailability(MovieShowtimesView movie) {
+		return new MovieShowtimesView(
+				movie.movieId(),
+				movie.title(),
+				movie.durationInMinutes(),
+				movie.ageRating(),
+				movie.screenings().stream().map(this::withCurrentAvailability).toList());
+	}
+
+	private ScreeningShowtimeView withCurrentAvailability(ScreeningShowtimeView screening) {
+		long takenSeatCount = stringRedisTemplate.opsForSet().size(ReadModelKeys.takenSeats(screening.screeningId()));
+		return new ScreeningShowtimeView(
+				screening.screeningId(),
+				screening.auditoriumName(),
+				screening.screeningFormat(),
+				screening.startsAt(),
+				screening.seatPrice(),
+				Math.toIntExact(screening.totalSeats() - takenSeatCount),
+				screening.totalSeats());
 	}
 
 }

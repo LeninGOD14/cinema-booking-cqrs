@@ -1,7 +1,5 @@
 package dev.jpap.cinema_booking_cqrs.domain.event;
 
-import dev.jpap.cinema_booking_cqrs.domain.catalog.CinemaComplexId;
-import dev.jpap.cinema_booking_cqrs.domain.catalog.MovieId;
 import dev.jpap.cinema_booking_cqrs.domain.purchase.CustomerId;
 import dev.jpap.cinema_booking_cqrs.domain.purchase.TicketPurchaseId;
 import dev.jpap.cinema_booking_cqrs.domain.screening.ScreeningId;
@@ -18,10 +16,6 @@ public record TicketPurchaseCancelled(
 		TicketPurchaseId ticketPurchaseId,
 		ScreeningId screeningId,
 		CustomerId customerId,
-		MovieId movieId,
-		CinemaComplexId cinemaComplexId,
-		Instant startsAt,
-		Instant purchasedAt,
 		List<SeatCode> releasedSeats) implements DomainEvent {
 
 	@Override
