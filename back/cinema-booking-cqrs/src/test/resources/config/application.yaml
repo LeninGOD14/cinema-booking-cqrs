@@ -1,0 +1,17 @@
+spring:
+  datasource:
+    hikari:
+      schema: cinema_test
+  flyway:
+    default-schema: cinema_test
+  data:
+    redis:
+      database: 1
+
+cinema:
+  synchronization:
+    eventual:
+      topic: cinema.test.domain-events
+      consumer-group: cinema-test-read-model-projection
+    box-office-report:
+      cron: "-"
