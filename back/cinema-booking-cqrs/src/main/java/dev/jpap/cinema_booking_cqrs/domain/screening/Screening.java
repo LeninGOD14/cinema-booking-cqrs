@@ -1,5 +1,6 @@
 package dev.jpap.cinema_booking_cqrs.domain.screening;
 
+import dev.jpap.cinema_booking_cqrs.domain.catalog.MovieId;
 import dev.jpap.cinema_booking_cqrs.domain.catalog.ScreeningFormat;
 import dev.jpap.cinema_booking_cqrs.domain.catalog.SeatLayout;
 import dev.jpap.cinema_booking_cqrs.domain.exception.InvalidSeatQuantityException;
@@ -23,6 +24,7 @@ public class Screening {
 	private static final int MAXIMUM_SEATS_PER_PURCHASE = 10;
 
 	private final ScreeningId id;
+	private final MovieId movieId;
 	private final ScreeningFormat screeningFormat;
 	private final SeatLayout seatLayout;
 	private final Instant startsAt;
@@ -30,11 +32,13 @@ public class Screening {
 
 	public Screening(
 			ScreeningId id,
+			MovieId movieId,
 			ScreeningFormat screeningFormat,
 			SeatLayout seatLayout,
 			Instant startsAt,
 			Collection<SeatCode> takenSeats) {
 		this.id = id;
+		this.movieId = movieId;
 		this.screeningFormat = screeningFormat;
 		this.seatLayout = seatLayout;
 		this.startsAt = startsAt;
@@ -54,6 +58,10 @@ public class Screening {
 		takenSeats.removeAll(releasedSeats);
 	}
 
+	public boolean hasStarted(Instant currentTime) {
+		return !currentTime.isBefore(startsAt);
+	}
+
 	private void verifySeatQuantity(Set<SeatCode> requestedSeats) {
 		int seatQuantity = requestedSeats.size();
 		if (seatQuantity < MINIMUM_SEATS_PER_PURCHASE || seatQuantity > MAXIMUM_SEATS_PER_PURCHASE) {
@@ -62,7 +70,7 @@ public class Screening {
 	}
 
 	private void verifyNotStarted(Instant currentTime) {
-		if (!currentTime.isBefore(startsAt)) {
+		if (hasStarted(currentTime)) {
 			throw new ScreeningAlreadyStartedException(id);
 		}
 	}
@@ -87,6 +95,10 @@ public class Screening {
 
 	public ScreeningId id() {
 		return id;
+	}
+
+	public MovieId movieId() {
+		return movieId;
 	}
 
 	public Instant startsAt() {

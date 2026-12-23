@@ -4,11 +4,15 @@ import dev.jpap.cinema_booking_cqrs.application.command.CancelTicketPurchaseComm
 import dev.jpap.cinema_booking_cqrs.application.command.CancelTicketPurchaseCommandHandler;
 import dev.jpap.cinema_booking_cqrs.application.command.PurchaseTicketsCommand;
 import dev.jpap.cinema_booking_cqrs.application.command.PurchaseTicketsCommandHandler;
+import dev.jpap.cinema_booking_cqrs.application.command.RateMovieCommand;
+import dev.jpap.cinema_booking_cqrs.application.command.RateMovieCommandHandler;
 import dev.jpap.cinema_booking_cqrs.application.query.CustomerTicketView;
 import dev.jpap.cinema_booking_cqrs.application.query.CustomerTicketsQueryPort;
+import dev.jpap.cinema_booking_cqrs.application.query.MovieRatingQueryPort;
 import dev.jpap.cinema_booking_cqrs.application.query.SeatMapQueryPort;
 import dev.jpap.cinema_booking_cqrs.domain.purchase.CustomerId;
 import dev.jpap.cinema_booking_cqrs.domain.purchase.TicketPurchaseId;
+import dev.jpap.cinema_booking_cqrs.domain.rating.StarRating;
 import dev.jpap.cinema_booking_cqrs.domain.screening.ScreeningId;
 import dev.jpap.cinema_booking_cqrs.domain.screening.SeatCode;
 import dev.jpap.cinema_booking_cqrs.infrastructure.synchronization.ondemand.ReadModelRebuilder;
@@ -48,6 +52,10 @@ class EventualSynchronizationIntegrationTest {
 	@Autowired
 	private CancelTicketPurchaseCommandHandler cancelTicketPurchaseCommandHandler;
 	@Autowired
+	private RateMovieCommandHandler rateMovieCommandHandler;
+	@Autowired
+	private MovieRatingQueryPort movieRatingQueryPort;
+	@Autowired
 	private SeatMapQueryPort seatMapQueryPort;
 	@Autowired
 	private CustomerTicketsQueryPort customerTicketsQueryPort;
@@ -73,6 +81,33 @@ class EventualSynchronizationIntegrationTest {
 		assertThat(statusesOf(ticketPurchaseId)).containsExactly("CONFIRMED");
 		await().atMost(PROJECTION_TIMEOUT).until(() -> statusesOf(ticketPurchaseId).contains("CANCELLED"));
 		assertThat(takenSeats(screeningId)).isEmpty();
+	}
+
+	@Test
+	void shouldProjectMovieRatingAfterTheCommandHasFinished() {
+		long movieId = 3;
+		jdbcClient.sql("delete from movie_rating where movie_id = :movieId").param("movieId", movieId).update();
+		ScreeningId screeningId = TestScreenings.insertScreening(
+				jdbcClient, movieId, VIP_AUDITORIUM_ID, Instant.now().plus(Duration.ofDays(55)));
+		readModelRebuilder.rebuild();
+		purchaseTicketsCommandHandler.purchaseTickets(
+				new PurchaseTicketsCommand(screeningId, CUSTOMER_ID, List.of(SeatCode.parse("B1"))));
+		TestScreenings.startScreening(jdbcClient, screeningId);
+
+		rateMovieCommandHandler.rateMovie(new RateMovieCommand(screeningId, CUSTOMER_ID, new StarRating(4)));
+
+		assertThat(countRatings(movieId)).isZero();
+		assertThat(mockMvcTester.get().uri(
+				"/api/administration/diagnostics/movies/{id}/rating-consistency", movieId))
+				.bodyJson().extractingPath("$.consistent").isEqualTo(false);
+
+		await().atMost(PROJECTION_TIMEOUT).until(() -> countRatings(movieId) == 1);
+		assertThat(movieRatingQueryPort.findMovieRating(movieId).orElseThrow().averageStars())
+				.isEqualByComparingTo("4.00");
+	}
+
+	private int countRatings(long movieId) {
+		return movieRatingQueryPort.findMovieRating(movieId).orElseThrow().ratingCount();
 	}
 
 	private List<String> takenSeats(ScreeningId screeningId) {

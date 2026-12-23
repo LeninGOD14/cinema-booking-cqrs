@@ -10,6 +10,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.concurrent.TimeUnit;
+import java.util.function.Supplier;
 
 @Component
 public class TransactionalCommandExecution {
@@ -23,11 +24,19 @@ public class TransactionalCommandExecution {
 	}
 
 	public void execute(String commandName, String commandParameters, Runnable commandSteps) {
+		executeReturning(commandName, commandParameters, () -> {
+			commandSteps.run();
+			return null;
+		});
+	}
+
+	public <Outcome> Outcome executeReturning(
+			String commandName, String commandParameters, Supplier<Outcome> commandSteps) {
 		long startedAtNanoseconds = System.nanoTime();
 		try {
-			transactionTemplate.executeWithoutResult(transactionStatus -> {
+			return transactionTemplate.execute(transactionStatus -> {
 				logCompletionAfterCommit(commandName, commandParameters, startedAtNanoseconds);
-				commandSteps.run();
+				return commandSteps.get();
 			});
 		} catch (BusinessRuleViolationException exception) {
 			COMMAND_LOGGER.warn("{} rejected rule={} {}", commandName, exception.ruleName(), commandParameters);

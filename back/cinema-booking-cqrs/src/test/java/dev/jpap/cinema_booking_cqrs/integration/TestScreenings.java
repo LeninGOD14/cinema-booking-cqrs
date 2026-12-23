@@ -14,6 +14,12 @@ final class TestScreenings {
 			returning id
 			""";
 
+	private static final String START_SCREENING = """
+			update screening
+			set starts_at = now() - interval '1 hour' - id * interval '1 second'
+			where id = :screeningId
+			""";
+
 	private TestScreenings() {
 	}
 
@@ -25,6 +31,10 @@ final class TestScreenings {
 				.query(Long.class)
 				.single();
 		return new ScreeningId(screeningId);
+	}
+
+	static void startScreening(JdbcClient jdbcClient, ScreeningId screeningId) {
+		jdbcClient.sql(START_SCREENING).param("screeningId", screeningId.value()).update();
 	}
 
 }

@@ -100,6 +100,12 @@ public class TicketPurchase extends AggregateRoot {
 				List.copyOf(seats)));
 	}
 
+	public boolean isConfirmedFor(CustomerId attendingCustomerId, ScreeningId attendedScreeningId) {
+		return status == TicketPurchaseStatus.CONFIRMED
+				&& customerId.equals(attendingCustomerId)
+				&& screeningId.equals(attendedScreeningId);
+	}
+
 	public TicketPurchaseId id() {
 		return id;
 	}

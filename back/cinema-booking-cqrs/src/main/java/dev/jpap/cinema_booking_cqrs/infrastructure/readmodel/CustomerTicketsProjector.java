@@ -47,6 +47,7 @@ class CustomerTicketsProjector implements ReadModelProjector {
 		storeTicket(purchased.customerId(), new CustomerTicketView(
 				purchased.ticketPurchaseId().value(),
 				TicketPurchaseStatus.CONFIRMED.name(),
+				screeningId,
 				layout.movieTitle(),
 				layout.cinemaComplexName(),
 				layout.auditoriumName(),
@@ -68,6 +69,7 @@ class CustomerTicketsProjector implements ReadModelProjector {
 		storeTicket(cancelled.customerId(), new CustomerTicketView(
 				ticket.ticketPurchaseId(),
 				TicketPurchaseStatus.CANCELLED.name(),
+				ticket.screeningId(),
 				ticket.movieTitle(),
 				ticket.cinemaComplexName(),
 				ticket.auditoriumName(),

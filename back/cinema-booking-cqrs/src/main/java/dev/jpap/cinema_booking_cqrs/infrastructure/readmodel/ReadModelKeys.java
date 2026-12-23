@@ -6,6 +6,9 @@ public final class ReadModelKeys {
 
 	public static final String EVERY_KEY_PATTERN = "cinema:*";
 	public static final String CINEMA_COMPLEXES = "cinema:cinema-complexes";
+	public static final String MOVIE_TITLES = "cinema:movie-titles";
+	public static final String TOP_RATED_MOVIES = "cinema:top-rated-movies:ranking";
+	public static final String TOP_RATED_MOVIES_RATING_COUNTS = "cinema:top-rated-movies:rating-counts";
 
 	private ReadModelKeys() {
 	}
@@ -24,6 +27,14 @@ public final class ReadModelKeys {
 
 	public static String customerTickets(long customerId) {
 		return "cinema:customer-tickets:%d".formatted(customerId);
+	}
+
+	public static String customerRatings(long movieId) {
+		return "cinema:movie-rating:%d:customer-ratings".formatted(movieId);
+	}
+
+	public static String movieRatingSummary(long movieId) {
+		return "cinema:movie-rating:%d:summary".formatted(movieId);
 	}
 
 	public static String boxOfficeReport(LocalDate date) {

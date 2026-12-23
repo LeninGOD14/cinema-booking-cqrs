@@ -6,9 +6,12 @@ import dev.jpap.cinema_booking_cqrs.application.query.MovieShowtimesView;
 import dev.jpap.cinema_booking_cqrs.application.query.ScreeningShowtimeView;
 import dev.jpap.cinema_booking_cqrs.application.query.ShowtimesView;
 import dev.jpap.cinema_booking_cqrs.domain.catalog.ScreeningFormat;
+import dev.jpap.cinema_booking_cqrs.infrastructure.readmodel.CustomerRatingEntry;
+import dev.jpap.cinema_booking_cqrs.infrastructure.readmodel.MovieRatingSummary;
 import dev.jpap.cinema_booking_cqrs.infrastructure.readmodel.ReadModelKeys;
 import dev.jpap.cinema_booking_cqrs.infrastructure.readmodel.SeatMapLayout;
 import dev.jpap.cinema_booking_cqrs.infrastructure.synchronization.scheduled.BoxOfficeReportScheduledJob;
+import dev.jpap.cinema_booking_cqrs.infrastructure.synchronization.scheduled.TopRatedMoviesScheduledJob;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.redis.core.Cursor;
@@ -18,6 +21,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.math.BigDecimal;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
@@ -73,6 +77,7 @@ public class ReadModelRebuilder {
 			select ticket_purchase.customer_id,
 			       ticket_purchase.id as ticket_purchase_id,
 			       ticket_purchase.status,
+			       ticket_purchase.screening_id,
 			       movie.title as movie_title,
 			       cinema_complex.name as cinema_complex_name,
 			       auditorium.name as auditorium_name,
@@ -90,24 +95,42 @@ public class ReadModelRebuilder {
 			join auditorium on auditorium.id = screening.auditorium_id
 			join cinema_complex on cinema_complex.id = auditorium.cinema_complex_id
 			""";
+	private static final String ALL_MOVIE_TITLES = """
+			select id, title
+			from movie
+			""";
+	private static final String ALL_CUSTOMER_RATINGS = """
+			select movie_id, customer_id, stars, rated_at
+			from movie_rating
+			""";
+	private static final String ALL_MOVIE_RATING_SUMMARIES = """
+			select movie_id,
+			       round(avg(stars), 2) as average_stars,
+			       count(*) as rating_count
+			from movie_rating
+			group by movie_id
+			""";
 
 	private final JdbcClient jdbcClient;
 	private final StringRedisTemplate stringRedisTemplate;
 	private final JsonMapper jsonMapper;
 	private final ZoneId timeZone;
 	private final BoxOfficeReportScheduledJob boxOfficeReportScheduledJob;
+	private final TopRatedMoviesScheduledJob topRatedMoviesScheduledJob;
 
 	ReadModelRebuilder(
 			JdbcClient jdbcClient,
 			StringRedisTemplate stringRedisTemplate,
 			JsonMapper jsonMapper,
 			ZoneId timeZone,
-			BoxOfficeReportScheduledJob boxOfficeReportScheduledJob) {
+			BoxOfficeReportScheduledJob boxOfficeReportScheduledJob,
+			TopRatedMoviesScheduledJob topRatedMoviesScheduledJob) {
 		this.jdbcClient = jdbcClient;
 		this.stringRedisTemplate = stringRedisTemplate;
 		this.jsonMapper = jsonMapper;
 		this.timeZone = timeZone;
 		this.boxOfficeReportScheduledJob = boxOfficeReportScheduledJob;
+		this.topRatedMoviesScheduledJob = topRatedMoviesScheduledJob;
 	}
 
 	public ReadModelRebuildSummary rebuild() {
@@ -117,6 +140,12 @@ public class ReadModelRebuilder {
 		List<ScreeningRow> screenings = jdbcClient.sql(ALL_SCREENINGS).query(this::readScreening).list();
 		List<CustomerTicketRow> customerTickets =
 				jdbcClient.sql(ALL_CUSTOMER_TICKETS).query(ReadModelRebuilder::readCustomerTicket).list();
+		Map<String, String> movieTitles = readMovieTitles();
+		List<CustomerRatingRow> customerRatings =
+				jdbcClient.sql(ALL_CUSTOMER_RATINGS).query(ReadModelRebuilder::readCustomerRating).list();
+		List<MovieRatingSummaryRow> movieRatingSummaries = jdbcClient.sql(ALL_MOVIE_RATING_SUMMARIES)
+				.query(ReadModelRebuilder::readMovieRatingSummary)
+				.list();
 
 		deleteEveryKey();
 		Map<String, String> jsonByKey = new HashMap<>();
@@ -137,7 +166,16 @@ public class ReadModelRebuilder {
 				ReadModelKeys.customerTickets(customerTicket.customerId()),
 				customerTicket.ticket().ticketPurchaseId().toString(),
 				jsonMapper.writeValueAsString(customerTicket.ticket())));
+		stringRedisTemplate.opsForHash().putAll(ReadModelKeys.MOVIE_TITLES, movieTitles);
+		customerRatings.forEach(customerRating -> stringRedisTemplate.opsForHash().put(
+				ReadModelKeys.customerRatings(customerRating.movieId()),
+				Long.toString(customerRating.entry().customerId()),
+				jsonMapper.writeValueAsString(customerRating.entry())));
+		movieRatingSummaries.forEach(movieRatingSummary -> stringRedisTemplate.opsForHash().putAll(
+				ReadModelKeys.movieRatingSummary(movieRatingSummary.movieId()),
+				movieRatingSummary.summary().toFields()));
 		boxOfficeReportScheduledJob.updateTodayReport();
+		topRatedMoviesScheduledJob.updateRanking();
 
 		ReadModelRebuildSummary summary = new ReadModelRebuildSummary(
 				findEveryKey().size(), TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedAtNanoseconds));
@@ -168,6 +206,8 @@ public class ReadModelRebuilder {
 							movie.layout().movieTitle(),
 							movie.durationInMinutes(),
 							movie.ageRating(),
+							BigDecimal.ZERO,
+							0,
 							screeningsOfOneMovie.stream().map(ScreeningRow::toShowtime).toList());
 				})
 				.toList();
@@ -223,6 +263,7 @@ public class ReadModelRebuilder {
 				new CustomerTicketView(
 						resultSet.getObject("ticket_purchase_id", UUID.class),
 						resultSet.getString("status"),
+						resultSet.getLong("screening_id"),
 						resultSet.getString("movie_title"),
 						resultSet.getString("cinema_complex_name"),
 						resultSet.getString("auditorium_name"),
@@ -231,6 +272,29 @@ public class ReadModelRebuilder {
 						readTexts(resultSet, "seat_codes"),
 						resultSet.getBigDecimal("total"),
 						readInstant(resultSet, "purchased_at")));
+	}
+
+	private Map<String, String> readMovieTitles() {
+		return jdbcClient.sql(ALL_MOVIE_TITLES)
+				.query((resultSet, rowNumber) -> Map.entry(resultSet.getString("id"), resultSet.getString("title")))
+				.list().stream()
+				.collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
+	}
+
+	private static CustomerRatingRow readCustomerRating(ResultSet resultSet, int rowNumber) throws SQLException {
+		return new CustomerRatingRow(
+				resultSet.getLong("movie_id"),
+				CustomerRatingEntry.ratedAt(
+						readInstant(resultSet, "rated_at"),
+						resultSet.getLong("customer_id"),
+						resultSet.getInt("stars")));
+	}
+
+	private static MovieRatingSummaryRow readMovieRatingSummary(ResultSet resultSet, int rowNumber)
+			throws SQLException {
+		return new MovieRatingSummaryRow(
+				resultSet.getLong("movie_id"),
+				new MovieRatingSummary(resultSet.getBigDecimal("average_stars"), resultSet.getInt("rating_count")));
 	}
 
 	private static Instant readInstant(ResultSet resultSet, String columnName) throws SQLException {
@@ -265,6 +329,12 @@ public class ReadModelRebuilder {
 	}
 
 	private record CustomerTicketRow(long customerId, CustomerTicketView ticket) {
+	}
+
+	private record CustomerRatingRow(long movieId, CustomerRatingEntry entry) {
+	}
+
+	private record MovieRatingSummaryRow(long movieId, MovieRatingSummary summary) {
 	}
 
 }

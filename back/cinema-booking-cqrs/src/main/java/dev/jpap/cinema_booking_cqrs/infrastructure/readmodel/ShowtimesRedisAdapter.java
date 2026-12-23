@@ -46,15 +46,20 @@ class ShowtimesRedisAdapter implements ShowtimesQueryPort {
 		return new ShowtimesView(
 				showtimes.cinemaComplexId(),
 				showtimes.date(),
-				showtimes.movies().stream().map(this::withCurrentAvailability).toList());
+				showtimes.movies().stream().map(this::withCurrentRatingAndAvailability).toList());
 	}
 
-	private MovieShowtimesView withCurrentAvailability(MovieShowtimesView movie) {
+	private MovieShowtimesView withCurrentRatingAndAvailability(MovieShowtimesView movie) {
+		MovieRatingSummary ratingSummary = MovieRatingSummary.fromFields(stringRedisTemplate
+				.<String, String>opsForHash()
+				.entries(ReadModelKeys.movieRatingSummary(movie.movieId())));
 		return new MovieShowtimesView(
 				movie.movieId(),
 				movie.title(),
 				movie.durationInMinutes(),
 				movie.ageRating(),
+				ratingSummary.averageStars(),
+				ratingSummary.ratingCount(),
 				movie.screenings().stream().map(this::withCurrentAvailability).toList());
 	}
 
