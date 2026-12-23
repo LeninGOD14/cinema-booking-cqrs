@@ -8,6 +8,7 @@ import { Link } from 'react-router'
 import type { MovieShowtimesView, ScreeningFormat, ScreeningShowtimeView } from '../api/views.ts'
 import { formatTime, formatUsd, isInThePast, screeningFormatLabels } from '../formatting/formatters.ts'
 import MoviePoster from './MoviePoster.tsx'
+import RatingSummary from './RatingSummary.tsx'
 
 const orderedFormats = Object.keys(screeningFormatLabels) as ScreeningFormat[]
 
@@ -51,6 +52,7 @@ export default function MovieShowtimesCard({ movie }: { movie: MovieShowtimesVie
           <Typography variant="body2" color="textSecondary">
             {movie.durationInMinutes} min
           </Typography>
+          <RatingSummary averageStars={movie.averageStars} ratingCount={movie.ratingCount} />
           <Chip size="small" label={movie.ageRating} sx={{ marginTop: 0.5 }} />
         </Box>
         {orderedFormats.map((screeningFormat) => {

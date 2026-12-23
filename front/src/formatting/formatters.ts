@@ -58,6 +58,14 @@ export function formatUsd(amount: number): string {
   return usdFormatter.format(amount)
 }
 
+export function formatStars(averageStars: number): string {
+  return averageStars.toFixed(2)
+}
+
+export function formatRatingCount(ratingCount: number): string {
+  return ratingCount === 1 ? '1 calificación' : `${ratingCount} calificaciones`
+}
+
 export interface SelectableDate {
   isoDate: string
   label: string

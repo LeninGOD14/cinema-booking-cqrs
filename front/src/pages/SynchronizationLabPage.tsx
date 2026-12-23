@@ -13,6 +13,7 @@ import LoadingIndicator from '../components/LoadingIndicator.tsx'
 import BoxOfficeReportCard from '../components/laboratory/BoxOfficeReportCard.tsx'
 import ConsistencyCard from '../components/laboratory/ConsistencyCard.tsx'
 import LaboratoryCard from '../components/laboratory/LaboratoryCard.tsx'
+import MovieRatingConsistencyCard from '../components/laboratory/MovieRatingConsistencyCard.tsx'
 import RebuildCard from '../components/laboratory/RebuildCard.tsx'
 import { listSelectableDates } from '../formatting/formatters.ts'
 import { synchronizationModeLabels } from '../formatting/synchronizationModeLabels.ts'
@@ -66,12 +67,15 @@ export default function SynchronizationLabPage() {
               title={`Sincronización ${synchronizationModeLabels[laboratory.status.mode].toLowerCase()}`}
               description={
                 laboratory.status.mode === 'IMMEDIATE'
-                  ? 'Redis se actualiza en el mismo hilo, antes de responder la compra.'
+                  ? 'Redis se actualiza en el mismo hilo, antes de responder la petición.'
                   : `Redis se actualiza al consumir el evento de Kafka. Retraso artificial: ${laboratory.status.artificialDelayMilliseconds} ms.`
               }
             >
               <Typography variant="body2">
                 El lag de cada evento aparece en los logs del backend, en las líneas con la etiqueta SYNC.
+              </Typography>
+              <Typography variant="body2">
+                El ranking se recalcula desde Postgres con el cron {laboratory.status.topRatedMoviesCron}
               </Typography>
             </LaboratoryCard>
           </Grid>
@@ -80,6 +84,9 @@ export default function SynchronizationLabPage() {
           </Grid>
           <Grid size={{ xs: 12, md: 4 }}>
             <ConsistencyCard />
+          </Grid>
+          <Grid size={12}>
+            <MovieRatingConsistencyCard />
           </Grid>
           <Grid size={12}>
             <BoxOfficeReportCard report={laboratory.boxOfficeReport} />

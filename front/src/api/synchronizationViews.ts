@@ -1,9 +1,12 @@
+import type { CustomerRatingView } from './views.ts'
+
 export type SynchronizationMode = 'IMMEDIATE' | 'EVENTUAL'
 
 export interface SynchronizationStatusView {
   mode: SynchronizationMode
   artificialDelayMilliseconds: number
   boxOfficeReportCron: string
+  topRatedMoviesCron: string
 }
 
 export interface ReadModelRebuildSummary {
@@ -18,6 +21,16 @@ export interface ScreeningConsistencyView {
   redisTakenSeats: string[]
   missingInRedis: string[]
   unexpectedInRedis: string[]
+}
+
+export interface MovieRatingConsistencyView {
+  movieId: number
+  consistent: boolean
+  postgresAverageStars: number
+  redisAverageStars: number
+  postgresRatings: CustomerRatingView[]
+  redisRatings: CustomerRatingView[]
+  differingCustomerIds: number[]
 }
 
 export interface ScreeningOccupancyView {

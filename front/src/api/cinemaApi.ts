@@ -1,5 +1,11 @@
 import { deleteResource, getJson, postJson } from './httpClient.ts'
-import type { CinemaComplexView, CustomerTicketView, SeatMapView, ShowtimesView } from './views.ts'
+import type {
+  CinemaComplexView,
+  CustomerTicketView,
+  SeatMapView,
+  ShowtimesView,
+  TopRatedMovieView,
+} from './views.ts'
 
 export function fetchCinemaComplexes(): Promise<CinemaComplexView[]> {
   return getJson('/api/cinema-complexes')
@@ -23,6 +29,18 @@ export function purchaseTickets(
   seatCodes: string[],
 ): Promise<{ ticketPurchaseId: string }> {
   return postJson('/api/ticket-purchases', { screeningId, customerId, seatCodes })
+}
+
+export function fetchTopRatedMovies(): Promise<TopRatedMovieView[]> {
+  return getJson('/api/top-rated-movies')
+}
+
+export function rateMovie(
+  screeningId: number,
+  customerId: number,
+  stars: number,
+): Promise<{ movieRatingId: string }> {
+  return postJson('/api/movie-ratings', { screeningId, customerId, stars })
 }
 
 export function cancelTicketPurchase(ticketPurchaseId: string): Promise<void> {
