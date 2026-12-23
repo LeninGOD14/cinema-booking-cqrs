@@ -10,6 +10,7 @@ It simulates ticket sales for **CineCentral**, a fictional cinema chain.
 - Lets customers pick seats and buy tickets for a screening.
 - Lets customers view their purchased tickets and cancel them.
 - Prevents the same seat from being sold twice.
+- Lets customers rate from 1 to 5 stars a movie they have already watched, shows the average in the movie listings and ranks the top rated movies.
 - Includes a synchronization laboratory to watch how the read model catches up with the write model.
 
 ## How it works
@@ -33,10 +34,10 @@ The read model is synchronized in four ways:
 |---|---|---|
 | Immediate | In the request thread, after the commit and before the response | `IMMEDIATE` mode (default) |
 | Eventual | When the Kafka consumer receives the event | `EVENTUAL` mode |
-| Scheduled | The box office report is recalculated every 30 seconds | Always |
+| Scheduled | The box office report and the top rated movies ranking are recalculated every 30 seconds | Always |
 | On demand | Every view is rebuilt from PostgreSQL | Always |
 
-There is no Outbox: if Kafka is down in `EVENTUAL` mode, the purchase is still confirmed, the lost event is logged as an error, and a rebuild brings Redis up to date.
+There is no Outbox: if Kafka is down in `EVENTUAL` mode, the purchase or rating is still stored, the lost event is logged as an error, and a rebuild brings Redis up to date.
 
 ## Tech stack
 
@@ -103,6 +104,29 @@ To see eventual consistency in action, use `EVENTUAL` with a `3s` delay, buy som
 
 The database schema was simplified after the stage tags. If you ran an earlier version, recreate the PostgreSQL volume with `docker compose down -v` before starting again.
 
+## Movie ratings
+
+| Method | Path | Purpose |
+|---|---|---|
+| POST | `/api/movie-ratings` | Rate a movie with `screeningId`, `customerId` and `stars`. The movie is taken from the screening |
+| GET | `/api/movies/{movieId}/rating` | Average, rating count and individual ratings, only from Redis |
+| GET | `/api/top-rated-movies` | Ranking, only from Redis |
+| GET | `/api/administration/diagnostics/movies/{movieId}/rating-consistency` | Compares PostgreSQL with Redis |
+
+Rules, all answered with HTTP 422 and the violated `rule`:
+
+- `ConfirmedPurchaseRequired`: the customer needs a confirmed purchase of that screening.
+- `ScreeningNotStarted`: the screening must have started.
+- `InvalidStarRating`: between 1 and 5 stars.
+
+There is one rating per customer and movie, so rating again replaces the previous one. Two simultaneous ratings of the same customer and movie answer HTTP 409 to one of them.
+
+`MovieRated` events use the `movieId` as the Kafka message key, because the average and the ranking are calculated per movie. The projection is a Lua script that stores the rating by customer and recalculates the average, so a repeated event leaves the same state, and an event older than the stored rating is ignored.
+
+The ranking cron is configured with `cinema.synchronization.top-rated-movies.cron` or the `CINEMA_SYNCHRONIZATION_TOPRATEDMOVIES_CRON` environment variable. The scheduled job only repairs the ranking. After losing events, the average and the individual ratings are recovered with `POST /api/administration/read-models/rebuild`.
+
+The seeded screenings start at 15:00, 18:00 and 21:00. To try a rating, buy a ticket and wait until the screening starts, or insert a screening that starts in a few minutes, run the rebuild, buy a ticket and wait.
+
 ## Tests
 
 The integration tests use the Docker Compose infrastructure, with their own PostgreSQL schema, Redis database and Kafka topic:
@@ -122,3 +146,4 @@ Each stage of the project has a Git tag:
 | `stage-1-single-database` | Commands and queries separated over a single PostgreSQL database |
 | `stage-2-redis-immediate` | Redis read models with immediate synchronization |
 | `stage-3-kafka-eventual` | Eventual synchronization with Kafka, box office report and laboratory page |
+| `homework-movie-ratings` | Movie ratings, average in the movie listings and top rated movies with the four synchronization strategies |
